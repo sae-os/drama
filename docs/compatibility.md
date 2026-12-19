@@ -59,3 +59,17 @@ into hyphens and drop ASCII punctuation except hyphens and underscores.
 Repeated IDs gain numeric suffixes starting at `-1`. The slug uses the
 source heading, so inline formatting can differ from the reference.
 Table alignment, escaped cell separators and nested link labels are unsupported.
+
+## Offline checks
+
+`drama check` uses the same parsed chapters as the renderer. It checks local
+links against published chapter names, output pages, heading IDs and source
+assets. It skips external URLs and code examples. Missing files listed in the
+summary and broken inline targets produce line diagnostics and a nonzero exit.
+Invalid configuration or malformed summaries can stop parsing early.
+
+Local paths use literal filenames. Query strings and percent decoding are
+unsupported. Fragment checks apply to generated chapters, including forward
+references. The reference fixtures compare chapter order, link targets,
+heading IDs and strong text. Unlike the reference theme, heading text has no
+self-link, and navigation omits prefetch hints.

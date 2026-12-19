@@ -17,6 +17,7 @@ export PATH="$PWD/core/bin:$PATH"
 mkdir my-book
 cd my-book
 drama init
+drama check
 drama build
 ```
 
@@ -27,6 +28,10 @@ Lists, quotes, fenced code, emphasis, links, images and pipe tables are supporte
 
 `drama init` creates missing starter files and preserves existing files.
 See [supported settings](docs/compatibility.md) to change the title or paths.
+
+Run `drama check` to find missing chapters, assets and heading anchors. It
+reports local problems by file and line without fetching URLs or changing
+the output. You can still build a draft with unresolved inline links.
 
 Use `drama clean` to remove generated output. Keep personal files outside
 the output directory. If upgrading from Stage 1, move the old output aside

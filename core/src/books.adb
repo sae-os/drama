@@ -1,5 +1,5 @@
 with Spans;
-with Blocks;
+with Documents;
 with Publication;
 with Chapters; use Chapters;
 with Settings;
@@ -188,6 +188,7 @@ package body Books is
    procedure Build is
       Config : constant Settings.Config := Settings.Load;
       Contents : constant Lists.Vector := Read (To_String (Config.Source));
+      Book : constant Documents.Pages.Map := Documents.Load (To_String (Config.Source), Contents);
       First : Boolean := True;
       Root : constant String := To_String (Config.Output);
       Staging : constant String := Root & ".drama-tmp";
@@ -201,8 +202,7 @@ package body Books is
          for Current of Contents loop
             if Current.Form = Chapter then
                declare
-                  Doc : constant Spans.Lists.Vector := Spans.Parse (
-                    Blocks.Read (To_String (Config.Source & "/" & Current.Source)));
+                  Doc : Spans.Lists.Vector renames Book (To_String (Current.Page));
                begin
                   if First and Current.Page /= "index.html" then
                      Render_Page (Temporary, Contents, Current, "index.html", Doc);
@@ -219,6 +219,12 @@ package body Books is
             raise;
       end;
    end Build;
+
+   procedure Check is
+      Config : constant Settings.Config := Settings.Load;
+   begin
+      Documents.Check (To_String (Config.Source));
+   end Check;
 
    procedure Clean is
       Config : constant Settings.Config := Settings.Load;
