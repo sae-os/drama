@@ -23,6 +23,14 @@ STRESS = [
 ]
 ABSENT = ['id="sample-only"', "<script>alert", 'data-id="private"']
 COMMON += [
+    ("Wind\n----", '<h2 id="wind">Wind</h2>'),
+    ("* * *", "<hr>"),
+    ("42. east\n1. west", '<ol start="42"><li>east</li><li>west'),
+    ("> ~~~\n> code\n> ~~~", "<blockquote><pre><code>code\n</code></pre>"),
+    ("- top\n\n  more\n\n  ~~~\n  sample\n  ~~~", "<li>top<p>more</p>\n<pre><code>sample"),
+]
+STRESS += ['<ol start="42">', '<h2 id="harbour-index">Harbour index</h2>', '<hr>']
+COMMON += [
     ("***warm***", "<em><strong>warm</strong></em>"),
     ("__map *key*__", "<strong>map <em>key</em></strong>"),
     ("a_b_c", "<p>a_b_c</p>"),

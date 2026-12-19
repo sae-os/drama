@@ -15,12 +15,14 @@ package body Blocks is
       Number, Quotes, Depth, Fence : Natural := 0;
       Test_Line : Natural := 0;
       Script : Unbounded_String;
+      Fence_Indent : Natural := 0;
       Marker : Character := ' ';
       Hard_Break : Boolean := False;
       Paragraph, In_Table : Boolean := False;
       type List_Level is record
          Indent : Natural;
          Tag : String (1 .. 2);
+         Bullet : Character;
       end record;
       Stack : array (1 .. 64) of List_Level;
 
@@ -92,13 +94,46 @@ package body Blocks is
          end if;
       end End_Table;
 
+      function Fence_Text (Raw : String) return String is
+         P : Positive := Raw'First;
+      begin
+         for Q in 1 .. Quotes loop
+            exit when P > Raw'Last or else Raw (P) /= '>';
+            P := P + 1;
+            if P <= Raw'Last and then Raw (P) = ' ' then
+               P := P + 1;
+            end if;
+         end loop;
+         for Space in 1 .. Fence_Indent loop
+            exit when P > Raw'Last or else Raw (P) /= ' ';
+            P := P + 1;
+         end loop;
+         return Raw (P .. Raw'Last);
+      end Fence_Text;
+
+      function Thematic (S : String) return Boolean is
+         Count : Natural := 0;
+      begin
+         if S = "" or else S (S'First) not in '-' | '*' | '_' then
+            return False;
+         end if;
+         for C of S loop
+            if C = S (S'First) then
+               Count := Count + 1;
+            elsif C not in ' ' | ASCII.HT then
+               return False;
+            end if;
+         end loop;
+         return Count >= 3;
+      end Thematic;
+
       procedure Parse (Raw : String; Line : Positive) is
          Offset, Count : Natural := 0;
       begin
          Number := Line;
          if Fence > 0 then
             declare
-               S : constant String := Settings.Trim (Raw);
+               S : constant String := Settings.Trim (Fence_Text (Raw));
                N : constant Natural := Run (S, 0, Marker);
             begin
                if N >= Fence and N = S'Length then
@@ -111,9 +146,9 @@ package body Blocks is
                   Fence := 0;
                else
                   if Test_Line > 0 then
-                     Append (Script, Raw & ASCII.LF);
+                     Append (Script, Fence_Text (Raw) & ASCII.LF);
                   end if;
-                  Emit (Raw & ASCII.LF, Literal);
+                  Emit (Fence_Text (Raw) & ASCII.LF, Literal);
                end if;
             end;
             return;
@@ -139,6 +174,7 @@ package body Blocks is
             S : constant String := Settings.Trim (Raw (Raw'First + Start .. Raw'Last));
             Level : constant Natural := Markdown.Heading_Level (S);
             Prefix : Natural := 0;
+            Bullet : Character := '.';
             Tag : String (1 .. 2) := "ul";
          begin
             if In_Table and then Ada.Strings.Fixed.Index (S, "|") /= 0 then
@@ -166,12 +202,40 @@ package body Blocks is
                   return;
                end;
             end if;
+            if S = "" then
+               Finish;
+               return;
+            end if;
+            if Paragraph and then S (1) in '-' | '=' and then
+              (for all C of S => C = S (1)) and then
+              Result (Result.Last_Index - 1).Value = "<p>"
+            then
+               declare
+                  Title : constant Token := Result.Last_Element;
+               begin
+                  Result.Delete_Last (2);
+                  Paragraph := False;
+                  Number := Title.Line;
+                  Emit ((if S (1) = '=' then "# " else "## ") & To_String (Title.Value), Heading);
+                  return;
+               end;
+            end if;
+            if Thematic (S) then
+               Finish;
+               while Depth > 0 and then Indent <= Stack (Depth).Indent loop
+                  Pop;
+               end loop;
+               Emit ("<hr>" & ASCII.LF);
+               return;
+            end if;
             if S'Length >= 2 and then S (1) in '-' | '*' | '+' and then S (2) = ' ' then
                Prefix := 2;
+               Bullet := S (1);
             else
                for I in S'Range loop
                   exit when S (I) not in '0' .. '9';
-                  if I + 2 <= S'Last and then S (I + 1 .. I + 2) = ". " then
+                  if I <= 9 and then I + 2 <= S'Last and then S (I + 1 .. I + 2) in ". " | ") " then
+                     Bullet := S (I + 1);
                      Tag := "ol";
                      Prefix := I + 2;
                      exit;
@@ -184,7 +248,7 @@ package body Blocks is
                   Pop;
                end loop;
                if Depth > 0 and then Stack (Depth).Indent = Indent
-                 and then Stack (Depth).Tag /= Tag
+                 and then Stack (Depth).Bullet /= Bullet
                then
                   Pop;
                end if;
@@ -193,8 +257,12 @@ package body Blocks is
                      raise Data_Error with Path & Number'Image & ": list nesting exceeds 64";
                   end if;
                   Depth := Depth + 1;
-                  Stack (Depth) := (Indent, Tag);
-                  Emit ("<" & Tag & ">");
+                  Stack (Depth) := (Indent, Tag, Bullet);
+                  if Tag = "ol" and then S (1 .. Prefix - 2) /= "1" then
+                     Emit ("<ol start=""" & S (1 .. Prefix - 2) & """>");
+                  else
+                     Emit ("<" & Tag & ">");
+                  end if;
                else
                   Emit ("</li>");
                end if;
@@ -202,13 +270,13 @@ package body Blocks is
                Emit (S (Prefix + 1 .. S'Last), Prose);
                return;
             end if;
-            while Depth > 0 loop
+            while Depth > 0 and then Indent <= Stack (Depth).Indent loop
+               Finish;
                Pop;
             end loop;
-            if S = "" then
+            if S (1) in '~' | '`' and then Run (S, 0, S (1)) >= 3 then
                Finish;
-            elsif S (1) in '~' | '`' and then Run (S, 0, S (1)) >= 3 then
-               Finish;
+               Fence_Indent := Indent;
                Marker := S (1);
                Fence := Run (S, 0, Marker);
                if On_Test /= null and then Settings.Trim (S (Fence + 1 .. S'Last)) = "sh,test" then
