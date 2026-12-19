@@ -50,7 +50,7 @@ these proofs. Run `make prove` for the per-package report.
 ## Inline content
 
 The reader accepts single-line emphasis, strong text, code spans, links,
-images and simple pipe tables. Raw HTML is escaped. Attribute values escape
+images and pipe tables. HTML outside the allowlist below is escaped. Attribute values escape
 both quote characters. Links support local paths, fragments, HTTP, HTTPS
 and mailto. Unsupported schemes and absolute paths render as plain labels.
 
@@ -58,7 +58,7 @@ Heading IDs lowercase ASCII letters, preserve non-ASCII bytes, turn spaces
 into hyphens and drop ASCII punctuation except hyphens and underscores.
 Repeated IDs gain numeric suffixes starting at `-1`. The slug uses the
 source heading, so inline formatting can differ from the reference.
-Table alignment, escaped cell separators and nested link labels are unsupported.
+Tables support colon alignment and backslash-escaped pipes. Nested link labels are unsupported.
 
 ## Offline checks
 
@@ -125,3 +125,60 @@ Each example runs in a fresh `sh -eu` process in the book directory. Examples
 inherit your environment, permissions and filesystem access. There is no
 sandbox or time limit. Review the whole book, including inserted files, before
 opting in. Only run examples from trusted books.
+
+## Extended Markdown
+
+A leading metadata block between triple dashes is skipped if its first
+non-comment entry looks like a key and value. DRAMA does not evaluate YAML,
+read configuration from it or hide drafts based on it. Unclosed blocks remain
+visible. Use list indentation for continuation paragraphs, and repeat quote
+markers on quoted lines. Setext headings and definition terms use one line.
+
+Use `~~removed~~`, `- [x] done`, `[label][key]`, bare HTTP(S) URLs and
+angle-bracket email links. Link definitions take one line. Titles are ignored.
+Footnotes support a named reference, a definition and indented paragraphs.
+Definitions appear where written. Alert markers include NOTE, TIP, IMPORTANT,
+WARNING and CAUTION. These are selected extensions, not full dialect support.
+
+DRAMA accepts exact lowercase tags for `sub`, `sup`, `kbd`, `mark` and `br`
+without attributes. Put `<details>`, a single-line `<summary>…</summary>`
+and `</details>` on separate lines. Code remains literal.
+
+Use `\(x^2\)` for inline math or `\[` and `\]` for display math. Use
+a fence marked `mermaid` for a diagram. Nix pins KaTeX and Mermaid and the
+builder copies the relevant assets and licenses into the book only when
+needed. The reader renders math with trust disabled and diagrams in sandboxed
+frames. Without scripts, readers see the source. Run `nix develop` again
+after upgrading to make the new assets available to `make build`.
+
+## Regression report
+
+Run `make compatibility` inside the pinned Nix shell. It builds a temporary
+chapter for each example from [CommonMark 0.31.2](https://spec.commonmark.org/0.31.2/)
+and [cmark-gfm 0.29.0.gfm.13](https://github.com/github/cmark-gfm/blob/0.29.0.gfm.13/test/spec.txt).
+The GFM corpus includes base examples and excludes two disabled cases.
+
+| Corpus | Normalized matches | Differences |
+| --- | ---: | ---: |
+| CommonMark | 245 / 652 | 407 |
+| cmark-gfm | 251 / 670 | 419 |
+
+These are HTML comparisons, not conformance certificates. The comparison
+removes the reader wrapper, generated heading IDs and selected formatting
+differences such as line breaks between block tags. It preserves inline
+spacing and code. The HTML policy, unsupported link titles, document paths,
+multiline paragraphs and list continuations account for some differences.
+
+Each baseline records matching example numbers in enabled corpus order.
+Losing any recorded match fails CI. Run `python3 -B tests/corpus.py commonmark --verbose`
+or substitute `gfm` to inspect differences. Only refresh a baseline with
+`--write-baseline` after reviewing changes.
+
+- `make test-stress` exercises an original mixed-syntax field notebook.
+- `make test-commonmark` and `make test-gfm` run focused feature regressions.
+- `make test-fuzz` generates 256 repeatable malformed chapters and times
+  four long delimiter inputs. Each build has a ten-second timeout.
+- `make prove` checks the SPARK Markdown and Scanner packages. GNATprove
+  discharged all 32 checks, including first-match and absence guarantees
+  for delimiter search. The quantified prefix invariant runs in proof only
+  to avoid quadratic rescanning. The enclosing Ada parser remains unproved.

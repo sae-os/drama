@@ -15,11 +15,18 @@ package body Blocks is
       Number, Quotes, Depth, Fence : Natural := 0;
       Test_Line : Natural := 0;
       Script : Unbounded_String;
+      Fence_Indent : Natural := 0;
       Marker : Character := ' ';
+      In_Math, Indented : Boolean := False;
+      Blank_Lines : Natural := 0;
+      Details : Natural := 0;
+      In_Note, In_Definitions : Boolean := False;
+      Hard_Break : Boolean := False;
       Paragraph, In_Table : Boolean := False;
       type List_Level is record
          Indent : Natural;
          Tag : String (1 .. 2);
+         Bullet : Character;
       end record;
       Stack : array (1 .. 64) of List_Level;
 
@@ -59,27 +66,80 @@ package body Blocks is
          end if;
       end Set_Quotes;
 
-      procedure Row (S, Tag : String) is
-         First : Positive := S'First;
-         procedure Cell (Last : Natural) is
+      package Cells is new Ada.Containers.Vectors (Positive, Unbounded_String);
+      Alignment : Cells.Vector;
+
+      function Split (S : String) return Cells.Vector is
+         Parts : Cells.Vector;
+         Current : Unbounded_String;
+         I : Positive := S'First;
+         procedure Push is
          begin
-            Emit ("<" & Tag & ">");
-            Emit (Settings.Trim (S (First .. Last)), Prose);
-            Emit ("</" & Tag & ">");
-         end Cell;
+            Parts.Append (To_Unbounded_String (Settings.Trim (To_String (Current))));
+            Current := Null_Unbounded_String;
+         end Push;
+      begin
+         while I <= S'Last loop
+            if S (I) = '\' and then I < S'Last and then S (I + 1) = '|' then
+               Append (Current, '|');
+               I := I + 1;
+            elsif S (I) = '|' then
+               if I /= S'First then
+                  Push;
+               end if;
+            else
+               Append (Current, S (I));
+            end if;
+            I := I + 1;
+         end loop;
+         if Current /= "" then
+            Push;
+         end if;
+         return Parts;
+      end Split;
+
+      function Separator (Header, Line : String) return Boolean is
+         Parts : constant Cells.Vector := Split (Line);
+         use type Ada.Containers.Count_Type;
+      begin
+         Alignment.Clear;
+         if Parts.Is_Empty or else Parts.Length /= Split (Header).Length then
+            return False;
+         end if;
+         for Part of Parts loop
+            declare
+               S : constant String := To_String (Part);
+               Left : constant Boolean := S /= "" and then S (1) = ':';
+               Right : constant Boolean := S /= "" and then S (S'Last) = ':';
+               First : constant Natural := (if Left then 2 else 1);
+               Last : constant Natural := S'Last - Boolean'Pos (Right);
+            begin
+               if Last < First or else (for some K in First .. Last => S (K) /= '-') then
+                  return False;
+               end if;
+               Alignment.Append (To_Unbounded_String
+                 (if Left and Right then "center" elsif Right then "right"
+                  elsif Left then "left" else ""));
+            end;
+         end loop;
+         return True;
+      end Separator;
+
+      procedure Row (S, Tag : String) is
+         Parts : constant Cells.Vector := Split (S);
       begin
          Emit ("<tr>");
-         for I in S'Range loop
-            if S (I) = '|' then
-               if I /= S'First then
-                  Cell (I - 1);
-               end if;
-               First := I + 1;
+         for I in 1 .. Alignment.Last_Index loop
+            if Alignment (I) /= "" then
+               Emit ("<" & Tag & " style=""text-align:" & To_String (Alignment (I)) & """>");
+            else
+               Emit ("<" & Tag & ">");
             end if;
+            if I <= Parts.Last_Index then
+               Emit (To_String (Parts (I)), Prose);
+            end if;
+            Emit ("</" & Tag & ">");
          end loop;
-         if First <= S'Last then
-            Cell (S'Last);
-         end if;
          Emit ("</tr>" & ASCII.LF);
       end Row;
 
@@ -91,13 +151,67 @@ package body Blocks is
          end if;
       end End_Table;
 
+      procedure End_Extensions is
+      begin
+         if In_Note then
+            Emit ("</aside>" & ASCII.LF);
+            In_Note := False;
+         end if;
+         if In_Definitions then
+            Emit ("</dl>" & ASCII.LF);
+            In_Definitions := False;
+         end if;
+      end End_Extensions;
+
+      function Fence_Text (Raw : String) return String is
+         P : Positive := Raw'First;
+      begin
+         for Q in 1 .. Quotes loop
+            exit when P > Raw'Last or else Raw (P) /= '>';
+            P := P + 1;
+            if P <= Raw'Last and then Raw (P) = ' ' then
+               P := P + 1;
+            end if;
+         end loop;
+         for Space in 1 .. Fence_Indent loop
+            exit when P > Raw'Last or else Raw (P) /= ' ';
+            P := P + 1;
+         end loop;
+         return Raw (P .. Raw'Last);
+      end Fence_Text;
+
+      function Thematic (S : String) return Boolean is
+         Count : Natural := 0;
+      begin
+         if S = "" or else S (S'First) not in '-' | '*' | '_' then
+            return False;
+         end if;
+         for C of S loop
+            if C = S (S'First) then
+               Count := Count + 1;
+            elsif C not in ' ' | ASCII.HT then
+               return False;
+            end if;
+         end loop;
+         return Count >= 3;
+      end Thematic;
+
       procedure Parse (Raw : String; Line : Positive) is
          Offset, Count : Natural := 0;
       begin
          Number := Line;
+         if In_Math then
+            if Settings.Trim (Raw) = "\]" then
+               Emit ("</div>");
+               In_Math := False;
+            else
+               Emit (Raw & ASCII.LF, Literal);
+            end if;
+            return;
+         end if;
          if Fence > 0 then
             declare
-               S : constant String := Settings.Trim (Raw);
+               S : constant String := Settings.Trim (Fence_Text (Raw));
                N : constant Natural := Run (S, 0, Marker);
             begin
                if N >= Fence and N = S'Length then
@@ -110,12 +224,41 @@ package body Blocks is
                   Fence := 0;
                else
                   if Test_Line > 0 then
-                     Append (Script, Raw & ASCII.LF);
+                     Append (Script, Fence_Text (Raw) & ASCII.LF);
                   end if;
-                  Emit (Raw & ASCII.LF, Literal);
+                  Emit (Fence_Text (Raw) & ASCII.LF, Literal);
                end if;
             end;
             return;
+         end if;
+
+         if Depth = 0 and then Quotes = 0 and then not Paragraph
+           and then not In_Note and then Details = 0
+         then
+            if Indented and then Settings.Trim (Raw) = "" then
+               Blank_Lines := Blank_Lines + 1;
+               return;
+            elsif (Raw'Length > 0 and then Raw (Raw'First) = ASCII.HT)
+              or else (Raw'Length >= 4 and then Raw (Raw'First .. Raw'First + 3) = "    ")
+            then
+               if not Indented then
+                  End_Table;
+                  End_Extensions;
+                  Emit ("<pre><code>");
+                  Indented := True;
+               end if;
+               for I in 1 .. Blank_Lines loop
+                  Emit ("" & ASCII.LF, Literal);
+               end loop;
+               Blank_Lines := 0;
+               Emit (Raw (Raw'First + (if Raw (Raw'First) = ASCII.HT then 1 else 4) .. Raw'Last)
+                     & ASCII.LF, Literal);
+               return;
+            elsif Indented then
+               Emit ("</code></pre>" & ASCII.LF);
+               Indented := False;
+               Blank_Lines := 0;
+            end if;
          end if;
 
          while Offset < Raw'Length and then Raw (Raw'First + Offset) = '>' loop
@@ -129,6 +272,7 @@ package body Blocks is
             end if;
          end loop;
          if Count /= Quotes then
+            End_Extensions;
             End_Table;
          end if;
          Set_Quotes (Count);
@@ -138,8 +282,59 @@ package body Blocks is
             S : constant String := Settings.Trim (Raw (Raw'First + Start .. Raw'Last));
             Level : constant Natural := Markdown.Heading_Level (S);
             Prefix : Natural := 0;
+            Bullet : Character := '.';
             Tag : String (1 .. 2) := "ul";
          begin
+            if In_Note then
+               if S = "" then
+                  return;
+               elsif Indent >= 4 then
+                  Emit ("<p>");
+                  Emit (S, Prose);
+                  Emit ("</p>");
+                  return;
+               end if;
+               End_Extensions;
+            end if;
+            if Ada.Strings.Fixed.Index (S, ": ") = 1 and then
+              (In_Definitions or else (Paragraph and then
+               Result (Result.Last_Index - 1).Value = "<p>"))
+            then
+               if not In_Definitions then
+                  Result.Replace_Element (Result.Last_Index - 1,
+                    (Markup, Number, To_Unbounded_String ("<dl><dt>")));
+                  Emit ("</dt>");
+                  In_Definitions := True;
+                  Paragraph := False;
+               end if;
+               Emit ("<dd>");
+               Emit (S (3 .. S'Last), Prose);
+               Emit ("</dd>");
+               return;
+            end if;
+            End_Extensions;
+            if Quotes > 0 and then S in "[!NOTE]" | "[!WARNING]" | "[!TIP]" | "[!CAUTION]" | "[!IMPORTANT]" then
+               Finish;
+               Emit ("<strong class=""alert"">" & S (3 .. S'Last - 1) & "</strong>");
+               return;
+            end if;
+            if Ada.Strings.Fixed.Index (S, "[^") = 1 and then Ada.Strings.Fixed.Index (S, "]:") > 3 then
+               declare
+                  Mid : constant Positive := Ada.Strings.Fixed.Index (S, "]:");
+               begin
+                  Finish;
+                  End_Table;
+                  while Depth > 0 loop
+                     Pop;
+                  end loop;
+                  Emit (S (3 .. Mid - 1), Footnote);
+                  Emit ("<p>");
+                  Emit (Settings.Trim (S (Mid + 2 .. S'Last)), Prose);
+                  Emit ("</p>");
+                  In_Note := True;
+                  return;
+               end;
+            end if;
             if In_Table and then Ada.Strings.Fixed.Index (S, "|") /= 0 then
                Row (S, "td");
                return;
@@ -150,27 +345,63 @@ package body Blocks is
               and then (for all C of S => C in '-' | '|' | ':' | ' ')
               and then Result (Result.Last_Index - 1).Value = "<p>"
               and then Index (Result.Last_Element.Value, "|") /= 0
+              and then Separator (To_String (Result.Last_Element.Value), S)
             then
                declare
                   Header : constant String := To_String (Result.Last_Element.Value);
+                  Header_Line : constant Positive := Result.Last_Element.Line;
                begin
                   Result.Delete_Last (2);
                   Paragraph := False;
-                  Number := Number - 1;
+                  Number := Header_Line;
                   Emit ("<table><thead>");
                   Row (Header, "th");
-                  Number := Number + 1;
+                  Number := Line;
                   Emit ("</thead><tbody>");
                   In_Table := True;
                   return;
                end;
             end if;
+            if S = "" then
+               Finish;
+               return;
+            end if;
+            if Paragraph and then S (1) in '-' | '=' and then
+              (for all C of S => C = S (1)) and then
+              Result (Result.Last_Index - 1).Value = "<p>"
+            then
+               declare
+                  Title : constant Token := Result.Last_Element;
+               begin
+                  Result.Delete_Last (2);
+                  Paragraph := False;
+                  Number := Title.Line;
+                  Emit ((if S (1) = '=' then "# " else "## ") & To_String (Title.Value), Heading);
+                  return;
+               end;
+            end if;
+            if not Paragraph and then S (1) = '[' and then S'Length > 4
+              and then S (2) /= '^' and then Ada.Strings.Fixed.Index (S, "]:") in 3 .. S'Last - 2
+            then
+               Emit (S, Reference_Definition);
+               return;
+            end if;
+            if Thematic (S) then
+               Finish;
+               while Depth > 0 and then Indent <= Stack (Depth).Indent loop
+                  Pop;
+               end loop;
+               Emit ("<hr>" & ASCII.LF);
+               return;
+            end if;
             if S'Length >= 2 and then S (1) in '-' | '*' | '+' and then S (2) = ' ' then
                Prefix := 2;
+               Bullet := S (1);
             else
                for I in S'Range loop
                   exit when S (I) not in '0' .. '9';
-                  if I + 2 <= S'Last and then S (I + 1 .. I + 2) = ". " then
+                  if I <= 9 and then I + 2 <= S'Last and then S (I + 1 .. I + 2) in ". " | ") " then
+                     Bullet := S (I + 1);
                      Tag := "ol";
                      Prefix := I + 2;
                      exit;
@@ -183,7 +414,7 @@ package body Blocks is
                   Pop;
                end loop;
                if Depth > 0 and then Stack (Depth).Indent = Indent
-                 and then Stack (Depth).Tag /= Tag
+                 and then Stack (Depth).Bullet /= Bullet
                then
                   Pop;
                end if;
@@ -192,39 +423,81 @@ package body Blocks is
                      raise Data_Error with Path & Number'Image & ": list nesting exceeds 64";
                   end if;
                   Depth := Depth + 1;
-                  Stack (Depth) := (Indent, Tag);
-                  Emit ("<" & Tag & ">");
+                  Stack (Depth) := (Indent, Tag, Bullet);
+                  if Tag = "ol" and then S (1 .. Prefix - 2) /= "1" then
+                     Emit ("<ol start=""" & S (1 .. Prefix - 2) & """>");
+                  else
+                     Emit ("<" & Tag & ">");
+                  end if;
                else
                   Emit ("</li>");
                end if;
                Emit ("<li>");
+               if Prefix + 4 <= S'Last and then S (Prefix + 1 .. Prefix + 4) in "[ ] " | "[x] " | "[X] " then
+                  Emit (if S (Prefix + 2) = ' ' then "<input type=""checkbox"" disabled> "
+                        else "<input type=""checkbox"" disabled checked> ");
+                  Prefix := Prefix + 4;
+               end if;
                Emit (S (Prefix + 1 .. S'Last), Prose);
                return;
             end if;
-            while Depth > 0 loop
+            while Depth > 0 and then Indent <= Stack (Depth).Indent loop
+               Finish;
                Pop;
             end loop;
-            if S = "" then
+            if S (1) in '~' | '`' and then Run (S, 0, S (1)) >= 3 then
                Finish;
-            elsif S (1) in '~' | '`' and then Run (S, 0, S (1)) >= 3 then
-               Finish;
+               Fence_Indent := Indent;
                Marker := S (1);
                Fence := Run (S, 0, Marker);
                if On_Test /= null and then Settings.Trim (S (Fence + 1 .. S'Last)) = "sh,test" then
                   Test_Line := Number;
                end if;
-               Emit ("<pre><code>");
+               if Settings.Trim (S (Fence + 1 .. S'Last)) = "mermaid" then
+                  Emit ("<pre class=""diagram""><code>");
+               else
+                  Emit ("<pre><code>");
+               end if;
+            elsif S = "\[" then
+               Finish;
+               Emit ("<div class=""math display"">");
+               In_Math := True;
+            elsif S = "<details>" and then Details < 32 then
+               Finish;
+               Details := Details + 1;
+               Emit ("<details>");
+            elsif S = "</details>" and then Details > 0 then
+               Finish;
+               Details := Details - 1;
+               Emit ("</details>");
+            elsif Details > 0 and then S'Length >= 19 and then
+              S (1 .. 9) = "<summary>" and then S (S'Last - 9 .. S'Last) = "</summary>"
+            then
+               Finish;
+               Emit ("<summary>");
+               Emit (S (10 .. S'Last - 10), Prose);
+               Emit ("</summary>");
             elsif Level > 0 then
                Finish;
                Emit (S, Heading);
             else
                if Paragraph then
-                  Emit (" ");
+                  Emit ((if Hard_Break then "<br>" else " "));
                else
                   Emit ("<p>");
                   Paragraph := True;
                end if;
-               Emit (S, Prose);
+               declare
+                  Slash : Natural := 0;
+               begin
+                  for I in reverse S'Range loop
+                     exit when S (I) /= '\';
+                     Slash := Slash + 1;
+                  end loop;
+                  Hard_Break := Slash mod 2 = 1 or else
+                    (Raw'Length >= 2 and then Raw (Raw'Last - 1 .. Raw'Last) = "  ");
+                  Emit (S (1 .. S'Last - Slash mod 2), Prose);
+               end;
             end if;
          end;
       end Parse;
@@ -233,14 +506,21 @@ package body Blocks is
       if Test_Line > 0 then
          raise Data_Error with Path & ":" & Settings.Trim (Test_Line'Image) & ": unclosed sh,test";
       end if;
-      if Fence > 0 then
+      if Fence > 0 or Indented then
          Emit ("</code></pre>" & ASCII.LF);
       end if;
+      End_Extensions;
       End_Table;
       Finish;
       Set_Quotes (0);
       while Depth > 0 loop
          Pop;
+      end loop;
+      if In_Math then
+         Emit ("</div>");
+      end if;
+      for I in 1 .. Details loop
+         Emit ("</details>");
       end loop;
       return Result;
    end Read;

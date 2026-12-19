@@ -1,9 +1,11 @@
 """Embed local reader assets in the executable at build time."""
+import os
 from pathlib import Path
 
 output = Path("core/generated/theme.ads")
 output.parent.mkdir(exist_ok=True)
-lines = ["package Theme is"]
+extensions = os.environ.get("DRAMA_EXTENSIONS", "").replace('"', '""')
+lines = ["package Theme is", f'   Extensions : constant String := "{extensions}";']
 for name, suffix in (("CSS", "css"), ("JS", "js")):
     source = Path(f"theme/reader.{suffix}").read_text(encoding="ascii")
     lines.append(f"   {name} : constant String :=")

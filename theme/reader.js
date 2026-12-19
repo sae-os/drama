@@ -53,3 +53,50 @@
     code.append(source.slice(cursor));
   }
 })();
+
+// Load only local extensions. Keep source text visible if a renderer fails.
+(() => {
+  const base = document.currentScript.src;
+  function load(name, ready) {
+    const script = document.createElement('script');
+    script.src = new URL(name, base);
+    script.onload = ready;
+    document.head.append(script);
+  }
+  const equations = document.querySelectorAll('.math');
+  if (equations.length) {
+    const css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = new URL('katex.min.css', base);
+    document.head.append(css);
+    load('katex.min.js', () => {
+      for (const el of equations) {
+        try {
+          const rendered = document.createElement('span');
+          katex.render(el.textContent, rendered, {
+            displayMode: el.classList.contains('display'), trust: false,
+            maxExpand: 500, maxSize: 20
+          });
+          el.replaceChildren(rendered);
+        } catch { /* Preserve invalid TeX. */ }
+      }
+    });
+  }
+  const diagrams = document.querySelectorAll('pre.diagram');
+  if (diagrams.length) load('mermaid.min.js', async () => {
+    mermaid.initialize({startOnLoad: false, securityLevel: 'sandbox',
+      suppressErrorRendering: true, flowchart: {htmlLabels: false}});
+    let id = 0;
+    for (const el of diagrams) {
+      try {
+        const {svg} = await mermaid.render('diagram-' + ++id, el.textContent);
+        const doc = new DOMParser().parseFromString(svg, 'text/html');
+        const frame = doc.querySelector('iframe');
+        if (!frame || !frame.src.startsWith('data:text/html')) continue;
+        frame.setAttribute('sandbox', '');
+        frame.title = 'Mermaid diagram';
+        el.replaceWith(frame);
+      } catch { /* Preserve invalid diagrams. */ }
+    }
+  });
+})();

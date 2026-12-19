@@ -23,7 +23,7 @@ drama build
 
 Open `book/index.html` in a browser. Edit `src/SUMMARY.md` to list chapters and rerun
 `drama build` to rebuild the book. Use one to six hash marks followed by a
-space for headings. Blank lines separate paragraphs. HTML is escaped.
+space for headings. Blank lines separate paragraphs. Most HTML is escaped. See the [supported tags](docs/compatibility.md#extended-markdown).
 Lists, quotes, fenced code, emphasis, links, images and pipe tables are supported.
 
 `drama init` creates missing starter files and preserves existing files.
@@ -72,6 +72,9 @@ builds it in `manual/book/`. `make reproducible` compares SHA-256 hashes
 from two clean manual builds.
 
 ## Development
+
+Run `make test-stress` for the [field notebook](tests/field-notes.md) and
+`make compatibility` for the [upstream comparison](docs/compatibility.md#regression-report).
 
 Run these targets from the repository root inside the Nix shell.
 
