@@ -22,6 +22,10 @@ STRESS = [
     "# Sample only\n```python", "&lt;script&gt;alert(7)&lt;/script&gt;",
 ]
 ABSENT = ['id="sample-only"', "<script>alert", 'data-id="private"']
+STRESS += ['CO<sub>2</sub>', 'r<sup>3</sup>', '<kbd>Esc</kbd>', '<mark>flag</mark>',
+           '<details><summary>Open log</summary>', 'Line<br>break and <code>&lt;br&gt;</code>',
+           r'<span class="math">\sqrt{x^2+y^2}</span>', '<div class="math display">',
+           '<pre class="diagram"><code>flowchart LR']
 STRESS += ['class="alert">WARNING', 'href="#fn-tide"', '<aside id="fn-tide">',
            '<p>Record the time.</p>', '<dl><dt>Bearing</dt><dd>A compass direction.</dd>']
 ABSENT += ["draft: false", "Weather log", "[!NOTE]"]
@@ -71,6 +75,9 @@ def run(group):
                 assert expected in html, expected
             for unexpected in ABSENT:
                 assert unexpected not in html, unexpected
+            subprocess.run([CLI, "check"], cwd=root, check=True)
+            for asset in ("katex.min.css", "mermaid.min.js", "katex.min.js"):
+                assert (root / "book/_drama" / asset).is_file()
             assert "keep: this" in render(root, "---\nkeep: this\n# No closing fence")
             print(f"Stress fixture: {len(STRESS) + len(ABSENT)} assertions passed")
         else:

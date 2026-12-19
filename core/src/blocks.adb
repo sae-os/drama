@@ -17,6 +17,8 @@ package body Blocks is
       Script : Unbounded_String;
       Fence_Indent : Natural := 0;
       Marker : Character := ' ';
+      In_Math : Boolean := False;
+      Details : Natural := 0;
       In_Note, In_Definitions : Boolean := False;
       Hard_Break : Boolean := False;
       Paragraph, In_Table : Boolean := False;
@@ -197,6 +199,15 @@ package body Blocks is
          Offset, Count : Natural := 0;
       begin
          Number := Line;
+         if In_Math then
+            if Settings.Trim (Raw) = "\]" then
+               Emit ("</div>");
+               In_Math := False;
+            else
+               Emit (Raw & ASCII.LF, Literal);
+            end if;
+            return;
+         end if;
          if Fence > 0 then
             declare
                S : constant String := Settings.Trim (Fence_Text (Raw));
@@ -406,7 +417,30 @@ package body Blocks is
                if On_Test /= null and then Settings.Trim (S (Fence + 1 .. S'Last)) = "sh,test" then
                   Test_Line := Number;
                end if;
-               Emit ("<pre><code>");
+               if Settings.Trim (S (Fence + 1 .. S'Last)) = "mermaid" then
+                  Emit ("<pre class=""diagram""><code>");
+               else
+                  Emit ("<pre><code>");
+               end if;
+            elsif S = "\[" then
+               Finish;
+               Emit ("<div class=""math display"">");
+               In_Math := True;
+            elsif S = "<details>" and then Details < 32 then
+               Finish;
+               Details := Details + 1;
+               Emit ("<details>");
+            elsif S = "</details>" and then Details > 0 then
+               Finish;
+               Details := Details - 1;
+               Emit ("</details>");
+            elsif Details > 0 and then S'Length >= 19 and then
+              S (1 .. 9) = "<summary>" and then S (S'Last - 9 .. S'Last) = "</summary>"
+            then
+               Finish;
+               Emit ("<summary>");
+               Emit (S (10 .. S'Last - 10), Prose);
+               Emit ("</summary>");
             elsif Level > 0 then
                Finish;
                Emit (S, Heading);
@@ -445,6 +479,12 @@ package body Blocks is
       Set_Quotes (0);
       while Depth > 0 loop
          Pop;
+      end loop;
+      if In_Math then
+         Emit ("</div>");
+      end if;
+      for I in 1 .. Details loop
+         Emit ("</details>");
       end loop;
       return Result;
    end Read;

@@ -182,6 +182,36 @@ package body Spans is
             end if;
          end Bracket;
 
+         function Safe_Tag return Boolean is
+            Last : constant Natural := Index (S (I .. S'Last), ">");
+         begin
+            if Last = 0 or else S (I .. Last) not in
+              "<sub>" | "</sub>" | "<sup>" | "</sup>" | "<kbd>" | "</kbd>" |
+              "<mark>" | "</mark>" | "<br>" | "<br/>" | "<br />"
+            then
+               return False;
+            end if;
+            Flush;
+            Emit (Markup, S (I .. Last));
+            Advance (Last + 1);
+            return True;
+         end Safe_Tag;
+
+         function Formula return Boolean is
+            Display : constant Boolean := S (I + 1) = '[';
+            Last : constant Natural := Index (S (I + 2 .. S'Last), (if Display then "\]" else "\)"));
+         begin
+            if Last = 0 then
+               return False;
+            end if;
+            Flush;
+            Emit (Markup, (if Display then "<span class=""math display"">" else "<span class=""math"">"));
+            Emit (Literal, S (I + 2 .. Last - 1));
+            Emit (Markup, "</span>");
+            Advance (Last + 2);
+            return True;
+         end Formula;
+
          function Auto_Link return Boolean is
             Angle : constant Boolean := S (I) = '<';
             First : constant Positive := I + Boolean'Pos (Angle);
@@ -232,7 +262,7 @@ package body Spans is
               (C = '_' and then A > S'First and then B <= S'Last
                and then Word (S (A - 1)) and then Word (S (B)));
          begin
-            if (C = '~' and Width /= 2) or else First > S'Last or else
+            if (C in '~' | '^' and Width > (if C = '^' then 1 else 2)) or else First > S'Last or else
               (not Code and then (Width > 3 or else S (First) in ' ' | ASCII.HT
                or else Inside_Word (I, First)))
             then
@@ -274,10 +304,12 @@ package body Spans is
                end if;
                Emit (Markup, "</code>");
             else
-               Emit (Markup, (if C = '~' then "<del>" else (case Width is
+               Emit (Markup, (if C = '^' then "<sup>" elsif C = '~' and Width = 1 then "<sub>"
+                              elsif C = '~' then "<del>" else (case Width is
                   when 1 => "<em>", when 2 => "<strong>", when others => "<em><strong>")));
                Inline (S (First .. Last - 1), Depth + 1);
-               Emit (Markup, (if C = '~' then "</del>" else (case Width is
+               Emit (Markup, (if C = '^' then "</sup>" elsif C = '~' and Width = 1 then "</sub>"
+                              elsif C = '~' then "</del>" else (case Width is
                   when 1 => "</em>", when 2 => "</strong>", when others => "</strong></em>")));
             end if;
             Advance (Last + Width);
@@ -288,7 +320,11 @@ package body Spans is
             return;
          end if;
          while I <= S'Last loop
-            if S (I) = '\' and then I < S'Last
+            if S (I) = '<' and then Safe_Tag then
+               null;
+            elsif S (I) = '\' and then I < S'Last and then S (I + 1) in '[' | '(' and then Formula then
+               null;
+            elsif S (I) = '\' and then I < S'Last
               and then S (I + 1) in '!' .. '/' | ':' .. '@' | '[' .. '`' | '{' .. '~'
             then
                Flush;
@@ -300,7 +336,7 @@ package body Spans is
                Bracket;
             elsif S (I) in '<' | 'h' and then Auto_Link then
                null;
-            elsif S (I) in '*' | '_' | '`' | '~' then
+            elsif S (I) in '*' | '_' | '`' | '~' | '^' then
                Delimited;
             else
                I := I + 1;

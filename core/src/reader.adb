@@ -7,8 +7,39 @@ with Theme;
 package body Reader is
    procedure Write (Root : String; Contents : Chapters.Lists.Vector; Book : Documents.Pages.Map) is
       use type Chapters.Kind;
+      use type Spans.Kind;
       File : File_Type;
       Prefix : constant String := Root & "/_drama/";
+
+      Math, Diagram : Boolean := False;
+
+      procedure Assets is
+         use Ada.Directories;
+         Base : constant String := Theme.Extensions & "/";
+         procedure Copy (Name : String) is
+         begin
+            Copy_File (Base & Name, Prefix & Name);
+         end Copy;
+         procedure Font (Item : Directory_Entry_Type) is
+         begin
+            Copy ("fonts/" & Simple_Name (Item));
+         end Font;
+      begin
+         if Theme.Extensions = "" then
+            return;
+         end if;
+         if Math then
+            Copy ("katex.min.js");
+            Copy ("katex.min.css");
+            Copy ("katex.LICENSE");
+            Create_Directory (Prefix & "fonts");
+            Search (Base & "fonts", "*", (Ordinary_File => True, others => False), Font'Access);
+         end if;
+         if Diagram then
+            Copy ("mermaid.min.js");
+            Copy ("mermaid.LICENSE");
+         end if;
+      end Assets;
 
       procedure Escape (Text : String) is
       begin
@@ -45,7 +76,12 @@ package body Reader is
                case Part.Form is
                   when Spans.Literal => Escape (To_String (Part.Value));
                   when Spans.Link | Spans.Image => Escape (To_String (Part.Label));
-                  when Spans.Markup | Spans.Anchor => Put (File, ' ');
+                  when Spans.Markup | Spans.Anchor =>
+                     Put (File, ' ');
+                     if Part.Form = Spans.Markup then
+                        Math := Math or else Index (Part.Value, "class=""math") /= 0;
+                        Diagram := Diagram or else Part.Value = "<pre class=""diagram""><code>";
+                     end if;
                end case;
             end loop;
             Put_Line (File, """],");
@@ -53,5 +89,6 @@ package body Reader is
       end loop;
       Put_Line (File, "];");
       Close (File);
+      Assets;
    end Write;
 end Reader;

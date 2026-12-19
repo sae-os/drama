@@ -7,6 +7,24 @@
       eachSystem = f: nixpkgs.lib.genAttrs [ "x86_64-linux" ] (
         system: f nixpkgs.legacyPackages.${system}
       );
+      extensions = pkgs:
+        let
+          katex = pkgs.fetchzip {
+            url = "https://registry.npmjs.org/katex/-/katex-0.16.22.tgz";
+            sha256 = "11sq2x6i32nvwcr6imm9zhgyq4qk2alsf3cz7pqbnzkz8qfl945p";
+          };
+          mermaid = pkgs.fetchzip {
+            url = "https://registry.npmjs.org/mermaid/-/mermaid-11.12.2.tgz";
+            sha256 = "1kfa3vjln74g203m295czq54w2g70pnhy3bdq1qx9ps3q2k60y5m";
+          };
+        in pkgs.runCommand "drama-reader-extensions" {} ''
+          mkdir -p "$out/fonts"
+          cp ${katex}/dist/katex.min.{css,js} "$out/"
+          cp ${katex}/dist/fonts/* "$out/fonts/"
+          cp ${mermaid}/dist/mermaid.min.js "$out/"
+          cp ${katex}/LICENSE "$out/katex.LICENSE"
+          cp ${mermaid}/LICENSE "$out/mermaid.LICENSE"
+        '';
       tools = pkgs: with pkgs; [
         gnat gprbuild gnatprove z3
         gleam beamPackages.erlang rebar3
@@ -14,12 +32,13 @@
       ];
     in {
       devShells = eachSystem (pkgs: {
-        default = pkgs.mkShell { packages = tools pkgs; };
+        default = pkgs.mkShell { packages = tools pkgs; DRAMA_EXTENSIONS = extensions pkgs; };
       });
 
       packages = eachSystem (pkgs:
         let
           core = pkgs.runCommand "drama-0.1.0" {
+            DRAMA_EXTENSIONS = extensions pkgs;
             nativeBuildInputs = with pkgs; [ gnat gprbuild python3 gnumake ];
             meta.mainProgram = "drama";
           } ''
@@ -77,6 +96,7 @@
           '';
 
           bootstrap = pkgs.runCommand "drama-bootstrap" {
+            DRAMA_EXTENSIONS = extensions pkgs;
             nativeBuildInputs = tools pkgs;
           } ''
             cp -r ${./.} source
