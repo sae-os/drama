@@ -59,7 +59,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 "Upgrade: websocket\r\nSec-WebSocket-Version: 13\r\n"
                 "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n"
             ).encode())
-            stream = ws.makefile("rb")
+            # Keep frames on the socket so select() can see queued reloads.
+            stream = ws.makefile("rb", buffering=0)
             assert stream.readline().startswith(b"HTTP/1.1 101")
             headers = []
             while (line := stream.readline()) != b"\r\n":
@@ -68,19 +69,37 @@ with tempfile.TemporaryDirectory() as tmp:
             assert b"Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n" in headers
 
             def reload():
-                assert stream.read(8) == b"\x81\x06reload"
+                frame = bytearray()
+                while len(frame) < 8:
+                    chunk = stream.read(8 - len(frame))
+                    assert chunk, "preview closed the reload channel"
+                    frame.extend(chunk)
+                assert frame == b"\x81\x06reload", frame
 
             def quiet():
                 assert not select.select([ws], [], [], 0.85)[0], "unexpected reload"
 
             quiet()
             chapter = src / "introduction.md"
+            started = time.monotonic()
             for n in range(6):
                 chapter.write_text(f"# Update {n}\n")
-                time.sleep(0.02)
+            elapsed = time.monotonic() - started
+
+            # A paused writer can span multiple stable watcher samples.
+            # Count every notification, then inspect the settled publication.
             reload()
-            assert b"Update 5" in request("/")[2]
-            quiet()
+            count = 1
+            while select.select([ws], [], [], 0.85)[0]:
+                reload()
+                count += 1
+                assert count <= 6, "reload loop after six saves"
+            if elapsed < 0.2:  # one watcher polling interval
+                assert count == 1, f"{count} reloads for a {elapsed:.3f}s burst"
+            status, _, body = request("/")
+            assert status == 200 and b"Update 5" in body, (
+                f"{status=}, {count=}, {elapsed=:.3f}, page={body[-350:]!r}"
+            )
             summary = src / "SUMMARY.md"
             original = summary.read_text()
             summary.write_text(original + "- [Broken](broken.md)\n")
