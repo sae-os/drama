@@ -46,3 +46,16 @@ bounds) and Scanner (run bounds, termination and progress on a match).
 Scanner assumes the starting offset is within the string length. The Ada
 block parser, filesystem, renderer and callers are covered by tests outside
 these proofs. Run `make prove` for the per-package report.
+
+## Inline content
+
+The reader accepts single-line emphasis, strong text, code spans, links,
+images and simple pipe tables. Raw HTML is escaped. Attribute values escape
+both quote characters. Links support local paths, fragments, HTTP, HTTPS
+and mailto. Unsupported schemes and absolute paths render as plain labels.
+
+Heading IDs lowercase ASCII letters, preserve non-ASCII bytes, turn spaces
+into hyphens and drop ASCII punctuation except hyphens and underscores.
+Repeated IDs gain numeric suffixes starting at `-1`. The slug uses the
+source heading, so inline formatting can differ from the reference.
+Table alignment, escaped cell separators and nested link labels are unsupported.

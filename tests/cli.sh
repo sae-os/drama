@@ -36,7 +36,7 @@ cd fresh
 reject "$drama" build
 "$drama" init
 PATH=/nonexistent "$drama" build
-grep -Fxq '<h1>Introduction</h1>' book/index.html
+grep -Fxq '<h1 id="introduction">Introduction</h1>' book/index.html
 grep -Fxq '<p>Welcome to your book.</p>' book/index.html
 
 cat > src/introduction.md <<'MARKDOWN'
@@ -48,9 +48,9 @@ cat > src/introduction.md <<'MARKDOWN'
 ####### Plain
 MARKDOWN
 "$drama" build
-grep -Fxq '<h2>മലയാളം &amp; &lt;HTML&gt;</h2>' book/index.html
+grep -Fxq '<h2 id="മലയാളം--html">മലയാളം &amp; &lt;HTML&gt;</h2>' book/index.html
 grep -Fxq '<p>&quot;Hello&quot; &#39;world&#39; 🌍</p>' book/index.html
-grep -Fxq '<h6>End</h6>' book/index.html
+grep -Fxq '<h6 id="end">End</h6>' book/index.html
 grep -Fxq '<p>####### Plain</p>' book/index.html
 
 : > src/introduction.md
@@ -196,3 +196,23 @@ grep -Fq '<pre><code>**unfinished**' book/index.html
 printf '%070d text\n' 0 | tr 0 '>' > src/introduction.md
 reject "$drama" build
 grep -q nesting err
+
+cat > src/introduction.md <<'END'
+# Install!
+## Install!
+[Go](#install-1) **strong** *em* `<raw>`
+![a"b](img.png) [JS](JaVaScRiPt:alert)
+[site](https://example.org/?a=1&b="x")
+<script>unsafe</script>
+
+| Name | Value |
+| ---- | ----- |
+| *A* | **B** |
+END
+"$drama" build
+grep -Fq '<h2 id="install-1">Install!</h2>' book/index.html
+grep -Fq '<a href="#install-1">Go</a> <strong>strong</strong> <em>em</em> <code>&lt;raw&gt;</code>' book/index.html
+grep -Fq '<img src="img.png" alt="a&quot;b"> JS' book/index.html
+grep -Fq 'href="https://example.org/?a=1&amp;b=&quot;x&quot;"' book/index.html
+grep -Fq '&lt;script&gt;unsafe&lt;/script&gt;' book/index.html
+grep -Fq '<td><em>A</em></td><td><strong>B</strong></td>' book/index.html

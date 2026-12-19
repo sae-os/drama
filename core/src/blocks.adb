@@ -1,3 +1,4 @@
+with Ada.Strings.Fixed;
 with Ada.Text_IO; use Ada.Text_IO;
 with Markdown;
 with Scanner; use Scanner;
@@ -9,7 +10,7 @@ package body Blocks is
       Result : Tokens.Vector;
       Number, Quotes, Depth, Fence : Natural := 0;
       Marker : Character := ' ';
-      Paragraph : Boolean := False;
+      Paragraph, In_Table : Boolean := False;
       type List_Level is record
          Indent : Natural;
          Tag : String (1 .. 2);
@@ -52,6 +53,38 @@ package body Blocks is
          end if;
       end Set_Quotes;
 
+      procedure Row (S, Tag : String) is
+         First : Positive := S'First;
+         procedure Cell (Last : Natural) is
+         begin
+            Emit ("<" & Tag & ">");
+            Emit (Settings.Trim (S (First .. Last)), Prose);
+            Emit ("</" & Tag & ">");
+         end Cell;
+      begin
+         Emit ("<tr>");
+         for I in S'Range loop
+            if S (I) = '|' then
+               if I /= S'First then
+                  Cell (I - 1);
+               end if;
+               First := I + 1;
+            end if;
+         end loop;
+         if First <= S'Last then
+            Cell (S'Last);
+         end if;
+         Emit ("</tr>" & ASCII.LF);
+      end Row;
+
+      procedure End_Table is
+      begin
+         if In_Table then
+            Emit ("</tbody></table>" & ASCII.LF);
+            In_Table := False;
+         end if;
+      end End_Table;
+
       procedure Parse (Raw : String) is
          Offset, Count : Natural := 0;
       begin
@@ -80,6 +113,9 @@ package body Blocks is
                Offset := Offset + 1;
             end if;
          end loop;
+         if Count /= Quotes then
+            End_Table;
+         end if;
          Set_Quotes (Count);
          declare
             Start : constant Natural := Run (Raw, Offset, ' ');
@@ -89,6 +125,31 @@ package body Blocks is
             Prefix : Natural := 0;
             Tag : String (1 .. 2) := "ul";
          begin
+            if In_Table and then Ada.Strings.Fixed.Index (S, "|") /= 0 then
+               Row (S, "td");
+               return;
+            end if;
+            End_Table;
+            if Paragraph and then Ada.Strings.Fixed.Index (S, "|") /= 0
+              and then Ada.Strings.Fixed.Index (S, "-") /= 0
+              and then (for all C of S => C in '-' | '|' | ':' | ' ')
+              and then Result (Result.Last_Index - 1).Value = "<p>"
+              and then Index (Result.Last_Element.Value, "|") /= 0
+            then
+               declare
+                  Header : constant String := To_String (Result.Last_Element.Value);
+               begin
+                  Result.Delete_Last (2);
+                  Paragraph := False;
+                  Number := Number - 1;
+                  Emit ("<table><thead>");
+                  Row (Header, "th");
+                  Number := Number + 1;
+                  Emit ("</thead><tbody>");
+                  In_Table := True;
+                  return;
+               end;
+            end if;
             if S'Length >= 2 and then S (1) in '-' | '*' | '+' and then S (2) = ' ' then
                Prefix := 2;
             else
@@ -160,6 +221,7 @@ package body Blocks is
       if Fence > 0 then
          Emit ("</code></pre>" & ASCII.LF);
       end if;
+      End_Table;
       Finish;
       Set_Quotes (0);
       while Depth > 0 loop

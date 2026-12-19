@@ -1,3 +1,4 @@
+with Spans;
 with Blocks;
 with Publication;
 with Chapters; use Chapters;
@@ -48,7 +49,7 @@ package body Books is
 
    procedure Render_Page
      (Config : Settings.Config; Contents : Lists.Vector; Current : Item;
-      Page : String; Document : Blocks.Tokens.Vector)
+      Page : String; Document : Spans.Lists.Vector)
    is
       use Ada.Text_IO;
       Target : constant String := To_String (Config.Output) & "/" & Page;
@@ -121,54 +122,40 @@ package body Books is
          Put_Line (Output, "</nav>");
       end Navigation;
 
-      procedure Inline_Text (Line : String) is
-         use Ada.Strings.Fixed;
-         Start : Positive := Line'First;
-         Left, Mid, Last : Natural;
+      procedure Reference (Node : Spans.Span) is
+         use type Spans.Kind;
+         use type Spans.URL_Kind;
+         URL : constant String := To_String (Node.Value);
+         Label : constant String := To_String (Node.Label);
+         Kind : constant Spans.URL_Kind := Spans.Classify (URL);
+         Hash : constant Natural := Ada.Strings.Fixed.Index (URL, "#");
+         Dest : constant String :=
+           (if Kind = Spans.Local then Spans.Destination (To_String (Current.Source), URL)
+            else URL);
       begin
-         while Start <= Line'Last loop
-            Left := Index (Line (Start .. Line'Last), "[");
-            exit when Left = 0;
-            Mid := Index (Line (Left .. Line'Last), "](");
-            exit when Mid = 0;
-            Last := Index (Line (Mid .. Line'Last), ")");
-            exit when Last = 0;
-            Text (Line (Start .. Left - 1));
-            declare
-               Link : constant String := Line (Mid + 2 .. Last - 1);
-               Hash : constant Natural := Index (Link, "#");
-               Stop : constant Natural := (if Hash = 0 then Link'Last else Hash - 1);
-               Path : constant String := Link (Link'First .. Stop);
-               Found : Boolean := False;
-            begin
-               if Path'Length > 3 and then Path (Stop - 2 .. Stop) = ".md"
-                 and then Index (Path, ":") = 0
-               then
-                  declare
-                     Dest : constant String := Resolve (To_String (Current.Source), Path);
-                  begin
-                     for Other of Contents loop
-                        if Other.Source = Dest and Other.Form = Chapter then
-                           Put (Output, "<a href=""");
-                           Text (Relative (Page, To_String (Other.Page)) & Link (Stop + 1 .. Link'Last));
-                           Put (Output, """>");
-                           Text (Line (Left + 1 .. Mid - 1));
-                           Put (Output, "</a>");
-                           Found := True;
-                           exit;
-                        end if;
-                     end loop;
-                  end;
-               end if;
-               if not Found then
-                  Text (Line (Left .. Last));
-               end if;
-            end;
-            Start := Last + 1;
-         end loop;
-         Text (Line (Start .. Line'Last));
-      end Inline_Text;
-
+         if Kind = Spans.Unsafe or else Dest = "" then
+            Text (Label);
+            return;
+         end if;
+         Put (Output, (if Node.Form = Spans.Image then "<img src=""" else "<a href="""));
+         if Kind = Spans.External or else Hash = 1 then
+            Text (URL);
+         else
+            Text (Relative (Page, Dest));
+            if Hash /= 0 then
+               Text (URL (Hash .. URL'Last));
+            end if;
+         end if;
+         if Node.Form = Spans.Image then
+            Put (Output, """ alt=""");
+            Text (Label);
+            Put (Output, """>");
+         else
+            Put (Output, """>");
+            Text (Label);
+            Put (Output, "</a>");
+         end if;
+      end Reference;
    begin
       Settings.Validate (Target);
       Ada.Directories.Create_Path (Ada.Directories.Containing_Directory (Target));
@@ -184,18 +171,13 @@ package body Books is
             S : constant String := To_String (Node.Value);
          begin
             case Node.Form is
-               when Blocks.Markup => Put (Output, S);
-               when Blocks.Literal => Text (S);
-               when Blocks.Prose => Inline_Text (S);
-               when Blocks.Heading =>
-                  declare
-                     Level : constant Natural := Markdown.Heading_Level (S);
-                     Tag : constant String := "h" & Settings.Trim (Level'Image);
-                  begin
-                     Put (Output, "<" & Tag & ">");
-                     Text (S (Level + 2 .. S'Last));
-                     Put_Line (Output, "</" & Tag & ">");
-                  end;
+               when Spans.Markup => Put (Output, S);
+               when Spans.Literal => Text (S);
+               when Spans.Link | Spans.Image => Reference (Node);
+               when Spans.Anchor =>
+                  Put (Output, "<" & To_String (Node.Label) & " id=""");
+                  Text (S);
+                  Put (Output, """>");
             end case;
          end;
       end loop;
@@ -219,8 +201,8 @@ package body Books is
          for Current of Contents loop
             if Current.Form = Chapter then
                declare
-                  Doc : constant Blocks.Tokens.Vector :=
-                    Blocks.Read (To_String (Config.Source & "/" & Current.Source));
+                  Doc : constant Spans.Lists.Vector := Spans.Parse (
+                    Blocks.Read (To_String (Config.Source & "/" & Current.Source)));
                begin
                   if First and Current.Page /= "index.html" then
                      Render_Page (Temporary, Contents, Current, "index.html", Doc);

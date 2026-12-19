@@ -23,6 +23,7 @@ drama build
 Open `book/index.html` in a browser. Edit `src/SUMMARY.md` to list chapters and rerun
 `drama build` to rebuild the book. Use one to six hash marks followed by a
 space for headings. Blank lines separate paragraphs. HTML is escaped.
+Lists, quotes, fenced code, emphasis, links, images and pipe tables are supported.
 
 `drama init` creates missing starter files and preserves existing files.
 See [supported settings](docs/compatibility.md) to change the title or paths.
