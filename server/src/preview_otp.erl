@@ -1,29 +1,33 @@
 -module(preview_otp).
 -include_lib("kernel/include/file.hrl").
--export([listen/1, lookup/2, respond/4]).
+-export([listen/2, lookup/2, respond/4]).
 
-listen(Handler) ->
-    [Root, PortText, _Executable, _Source] = init:get_plain_arguments(),
+listen(Handler, Watch) ->
+    [Root, PortText, Executable, Source] = init:get_plain_arguments(),
     {ok, Listener} = gen_tcp:listen(list_to_integer(PortText), [
         binary, {ip, {127,0,0,1}}, {active, false}, {reuseaddr, true},
         {packet, http_bin}, {packet_size, 8192}, {send_timeout, 5000}]),
     {ok, Port} = inet:port(Listener),
+    {ok, _} = pg:start_link(),
+    persistent_term:put(drama_output, unicode:characters_to_binary(Root)),
+    spawn_link(Watch(unicode:characters_to_binary(Executable),
+                     unicode:characters_to_binary(Source))),
     io:format("DRAMA preview http://127.0.0.1:~B/~n", [Port]),
-    accept(Listener, Handler, unicode:characters_to_binary(Root), Port).
+    accept(Listener, Handler, Port).
 
-accept(Listener, Handler, Root, Port) ->
+accept(Listener, Handler, Port) ->
     {ok, Socket} = gen_tcp:accept(Listener),
     Owner = spawn(fun() ->
         receive
             start ->
-                try request(Socket, Handler, Root, Port)
+                try request(Socket, Handler, persistent_term:get(drama_output), Port)
                 after gen_tcp:close(Socket) end
         after 5000 -> ok
         end
     end),
     ok = gen_tcp:controlling_process(Socket, Owner),
     Owner ! start,
-    accept(Listener, Handler, Root, Port).
+    accept(Listener, Handler, Port).
 
 headers(_, _, 0) -> invalid;
 headers(Socket, Acc, Count) ->

@@ -1,3 +1,5 @@
+import watcher
+
 // The OTP adapter owns sockets and file descriptors. Gleam selects the
 // response and never interprets a request as a filesystem path directly.
 type Request
@@ -10,7 +12,13 @@ type Lookup {
 }
 
 @external(erlang, "preview_otp", "listen")
-fn listen(handler: fn(Request, String, String) -> Nil) -> Nil
+fn listen(
+  handler: fn(Request, String, String) -> Nil,
+  watch: fn(String, String) -> fn() -> Nil,
+) -> Nil
+
+@external(erlang, "preview_watch", "websocket")
+fn websocket(request: Request) -> Nil
 
 @external(erlang, "preview_otp", "lookup")
 fn lookup(request: Request, path: String) -> Lookup
@@ -39,19 +47,28 @@ fn content_type(extension: String) -> String {
 }
 
 fn handle(request: Request, method: String, path: String) -> Nil {
-  case method {
-    "GET" | "HEAD" ->
+  case method, path {
+    "GET", "/_drama/reload" -> websocket(request)
+    "GET", _ | "HEAD", _ ->
       case lookup(request, path) {
+        Found(".js", body) if path == "/_drama/reader.js" -> {
+          let client =
+            "\n;(() => { const live = new WebSocket('ws://' + location.host + '/_drama/reload'); live.onmessage = () => location.reload(); })();"
+          respond(request, 200, content_type(".js"), <<
+            body:bits,
+            client:utf8,
+          >>)
+        }
         Found(extension, body) ->
           respond(request, 200, content_type(extension), body)
         Missing -> error(request, 404, "Not found")
         Forbidden -> error(request, 403, "Forbidden")
         Invalid -> error(request, 400, "Bad request")
       }
-    _ -> error(request, 405, "Method not allowed")
+    _, _ -> error(request, 405, "Method not allowed")
   }
 }
 
 pub fn main() {
-  listen(handle)
+  listen(handle, watcher.start)
 }

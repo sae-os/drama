@@ -1,3 +1,6 @@
+with Ada.Environment_Variables;
+with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
+with Settings;
 with Serve;
 with Books;
 with Ada.Exceptions;
@@ -25,6 +28,15 @@ begin
    elsif Argument (1) = "init" then
       Books.Initialize;
    elsif Argument (1) = "build" then
+      if Ada.Environment_Variables.Exists ("DRAMA_PREVIEW_PATHS") then
+         declare
+            Config : constant Settings.Config := Settings.Load;
+         begin
+            Put_Line (To_String (Config.Source));
+            Put_Line (To_String (Config.Output));
+            Flush;
+         end;
+      end if;
       Books.Build;
    elsif Argument (1) = "check" then
       Books.Check;

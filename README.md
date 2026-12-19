@@ -49,6 +49,11 @@ book directory, run `drama serve` to build and open a listener on
 for a specific port. Stop the preview with Ctrl+C. Only the generated
 directory is served. Hidden paths and symlinks are rejected.
 
+After startup, the server watches `book.toml` and the source tree. It groups
+rapid saves, runs one build at a time and reloads connected browsers after
+a successful build. If a chapter fails, fix it and save again. The server
+keeps running. The WebSocket client is added only to preview responses.
+
 ## Development
 
 Run these targets from the repository root inside the Nix shell.
