@@ -13,3 +13,12 @@ The configuration reader accepts a subset of TOML, with one setting per line.
 Use single or double quoted strings without escapes. Invalid supported values
 and duplicate keys report the configuration line. Directory paths must be
 disjoint and relative, without symlinks, empty components, dot or parent steps.
+
+## Chapters
+
+List chapters in `SUMMARY.md` using `- [Title](path.md)`. Indent children
+consistently. Use `# Part name` for parts and `[Draft]()` for unpublished
+entries. The first published page also appears at `index.html`. A directory's
+`README.md` becomes its index. Missing chapters, output collisions and paths
+outside the source tree stop the build. Simple inline links to listed Markdown
+chapters resolve relative to the linking chapter.

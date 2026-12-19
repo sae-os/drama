@@ -82,3 +82,32 @@ grep -q 'duplicate' err
 printf '[book]\nsrc = 42\n' > book.toml
 reject "$drama" build
 grep -q 'book.toml:' err
+
+cd "$work"
+mkdir nested
+cd nested
+"$drama" init
+mkdir src/guide
+cat > src/SUMMARY.md <<'END'
+# Summary
+# Part One
+- [Intro](./introduction.md)
+  - [Details](guide/README.md)
+  - [Soon]()
+END
+echo '[More](guide/README.md)' > src/introduction.md
+echo '[Back](../introduction.md)' > src/guide/README.md
+"$drama" build
+grep -q 'href="guide/index.html"' book/index.html
+grep -q 'href="../introduction.html"' book/guide/index.html
+cp src/SUMMARY.md original
+for bad in missing.md ../outside.md /absolute.md introduction.md guide/index.md; do
+    cp original src/SUMMARY.md
+    touch src/guide/index.md
+    echo "- [Bad]($bad)" >> src/SUMMARY.md
+    reject "$drama" build
+done
+cp original src/SUMMARY.md
+ln -s .. src/escape
+echo '- [Bad](escape/src/introduction.md)' >> src/SUMMARY.md
+reject "$drama" build

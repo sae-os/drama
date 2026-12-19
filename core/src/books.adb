@@ -1,3 +1,4 @@
+with Chapters; use Chapters;
 with Settings;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Markdown;
@@ -43,12 +44,12 @@ package body Books is
             & "Welcome to your book." & LF);
    end Initialize;
 
-   procedure Build is
+   procedure Render_Page
+     (Config : Settings.Config; Contents : Lists.Vector; Current : Item; Page : String)
+   is
       use Ada.Text_IO;
-      Config : constant Settings.Config := Settings.Load;
-      Root : constant String := To_String (Config.Output);
-      Source : constant String := To_String (Config.Source) & "/introduction.md";
-      Target : constant String := Root & "/index.html";
+      Source : constant String := To_String (Config.Source & "/" & Current.Source);
+      Target : constant String := To_String (Config.Output) & "/" & Page;
       Input, Output : File_Type;
       In_Paragraph : Boolean := False;
 
@@ -66,6 +67,54 @@ package body Books is
             Put (Output, Markdown.Escape (C));
          end loop;
       end Text;
+
+      procedure Inline_Text (Line : String) is
+         use Ada.Strings.Fixed;
+         Start : Positive := Line'First;
+         Left, Mid, Last : Natural;
+      begin
+         while Start <= Line'Last loop
+            Left := Index (Line (Start .. Line'Last), "[");
+            exit when Left = 0;
+            Mid := Index (Line (Left .. Line'Last), "](");
+            exit when Mid = 0;
+            Last := Index (Line (Mid .. Line'Last), ")");
+            exit when Last = 0;
+            Text (Line (Start .. Left - 1));
+            declare
+               Link : constant String := Line (Mid + 2 .. Last - 1);
+               Hash : constant Natural := Index (Link, "#");
+               Stop : constant Natural := (if Hash = 0 then Link'Last else Hash - 1);
+               Path : constant String := Link (Link'First .. Stop);
+               Found : Boolean := False;
+            begin
+               if Path'Length > 3 and then Path (Stop - 2 .. Stop) = ".md"
+                 and then Index (Path, ":") = 0
+               then
+                  declare
+                     Dest : constant String := Resolve (To_String (Current.Source), Path);
+                  begin
+                     for Other of Contents loop
+                        if Other.Source = Dest and Other.Form = Chapter then
+                           Put (Output, "<a href=""");
+                           Text (Relative (Page, To_String (Other.Page)) & Link (Stop + 1 .. Link'Last));
+                           Put (Output, """>");
+                           Text (Line (Left + 1 .. Mid - 1));
+                           Put (Output, "</a>");
+                           Found := True;
+                           exit;
+                        end if;
+                     end loop;
+                  end;
+               end if;
+               if not Found then
+                  Text (Line (Left .. Last));
+               end if;
+            end;
+            Start := Last + 1;
+         end loop;
+         Text (Line (Start .. Line'Last));
+      end Inline_Text;
 
       procedure Render (Line : String) is
          Level : constant Natural := Markdown.Heading_Level (Line);
@@ -91,14 +140,14 @@ package body Books is
                Put (Output, "<p>");
                In_Paragraph := True;
             end if;
-            Text (Line);
+            Inline_Text (Line);
          end if;
       end Render;
    begin
       Settings.Validate (Source);
       Settings.Validate (Target);
       Open (Input, In_File, Source);
-      Ada.Directories.Create_Path (Root);
+      Ada.Directories.Create_Path (Ada.Directories.Containing_Directory (Target));
       Create (Output, Out_File, Target);
       Put_Line (Output, "<!doctype html>");
       Put (Output, "<html><head><meta charset=""utf-8"">"
@@ -112,5 +161,21 @@ package body Books is
       Put_Line (Output, "</body></html>");
       Close (Input);
       Close (Output);
+   end Render_Page;
+
+   procedure Build is
+      Config : constant Settings.Config := Settings.Load;
+      Contents : constant Lists.Vector := Read (To_String (Config.Source));
+      First : Boolean := True;
+   begin
+      for Current of Contents loop
+         if Current.Form = Chapter then
+            if First and Current.Page /= "index.html" then
+               Render_Page (Config, Contents, Current, "index.html");
+            end if;
+            First := False;
+            Render_Page (Config, Contents, Current, To_String (Current.Page));
+         end if;
+      end loop;
    end Build;
 end Books;
