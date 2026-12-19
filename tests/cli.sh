@@ -1,0 +1,62 @@
+#!/bin/sh
+set -eu
+drama="$PWD/core/bin/drama"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cd "$work"
+
+reject() {
+    status=0
+    "$@" >out 2>err || status=$?
+    test "$status" = 1
+    test -s err
+}
+
+# The executable must work without any external commands on PATH.
+PATH=/nonexistent "$drama" --help | grep -q 'Usage: drama'
+test "$(PATH=/nonexistent "$drama" --version)" = "drama 0.1.0"
+reject "$drama"
+reject "$drama" unknown
+reject "$drama" --help extra
+
+PATH=/nonexistent "$drama" init
+grep -q 'title = "My Book"' book.toml
+grep -q '(introduction.md)' src/SUMMARY.md
+grep -q '^# Introduction' src/introduction.md
+for file in book.toml src/SUMMARY.md src/introduction.md; do
+    echo 'My edits' >> "$file"
+done
+"$drama" init
+for file in book.toml src/SUMMARY.md src/introduction.md; do
+    grep -q '^My edits$' "$file"
+done
+
+mkdir fresh
+cd fresh
+reject "$drama" build
+"$drama" init
+PATH=/nonexistent "$drama" build
+grep -Fxq '<h1>Introduction</h1>' book/index.html
+grep -Fxq '<p>Welcome to your book.</p>' book/index.html
+
+cat > src/introduction.md <<'MARKDOWN'
+## മലയാളം & <HTML>
+"Hello" 'world'
+🌍
+
+###### End
+####### Plain
+MARKDOWN
+"$drama" build
+grep -Fxq '<h2>മലയാളം &amp; &lt;HTML&gt;</h2>' book/index.html
+grep -Fxq '<p>&quot;Hello&quot; &#39;world&#39; 🌍</p>' book/index.html
+grep -Fxq '<h6>End</h6>' book/index.html
+grep -Fxq '<p>####### Plain</p>' book/index.html
+
+: > src/introduction.md
+"$drama" build
+grep -Fxq '</body></html>' book/index.html
+if grep -q '<p>\|<h[1-6]>' book/index.html; then exit 1; fi
+mv book/index.html saved
+ln -s ../saved book/index.html
+reject "$drama" build

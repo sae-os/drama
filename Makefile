@@ -1,6 +1,6 @@
 .PHONY: check lint tools hello
 
-check: lint tools hello
+check: lint tools hello test prove
 
 lint:
 	reuse lint
@@ -27,3 +27,15 @@ hello:
 	(cd server && gleam run) > gleam.out; \
 	printf 'Gleam: '; cat gleam.out; \
 	cmp expected gleam.out
+
+.PHONY: build test
+
+build:
+	gprbuild -p -P core/drama.gpr
+
+test: build
+	sh tests/cli.sh
+
+.PHONY: prove
+prove:
+	gnatprove --subdirs=proof -P core/drama.gpr -u markdown.adb --prover=z3 --mode=all --checks-as-errors=on --report=all

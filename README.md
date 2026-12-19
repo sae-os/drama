@@ -2,29 +2,44 @@
 
 Documentation Rendering and Authoring with Markdown and Ada
 
-DRAMA is a static documentation generator for Markdown. The SPARK Ada core
-will render chapters as HTML without requiring a BEAM runtime. A separate
-Gleam preview server will reload the browser as you edit.
+DRAMA turns a Markdown chapter into a static HTML page. The Ada 2022
+executable runs independently of Erlang. The Gleam preview server is still
+at the Hello World stage.
 
-## Development setup
+## Build your first book
 
-The development environment is ready. The CLI is still in development.
-
-On x86-64 Linux with Nix flakes enabled, run the following from the repository root.
+From the repository root on x86-64 Linux with Nix flakes enabled, run
 
 ```sh
 nix develop
-make check
+make build
+export PATH="$PWD/core/bin:$PATH"
+mkdir my-book
+cd my-book
+drama init
+drama build
 ```
 
-Run `make hello` to compile and run both Hello World programs in a temporary
-directory. `make check` also verifies that each prints exactly `Hello, world!`
-followed by a newline.
+Open `book/index.html` in a browser. Edit `src/introduction.md` and rerun
+`drama build` to replace the page. Use one to six hash marks followed by a
+space for headings. Blank lines separate paragraphs. HTML is escaped.
 
-The shell supplies GNAT, GPRbuild, GNATprove, Gleam, Erlang, Rebar3, Git,
-Make and REUSE. Run `make lint` for licensing alone. Run `nix flake check`
-to check the tracked source in a Nix build. During initial setup, before
-adding files to Git, use `nix flake check "path:$PWD"` in a clean tree.
+`drama init` creates missing starter files and preserves existing files.
+This first release uses fixed paths. It creates `book.toml` and
+`src/SUMMARY.md` but does not read configuration or chapter lists yet.
+
+## Development
+
+Run these targets from the repository root inside the Nix shell.
+
+- `make test` builds the CLI and tests it in temporary book directories.
+- `make prove` runs GNATprove with Z3 on the SPARK Markdown package.
+  It checks termination, runtime safety and result bounds for escaping
+  and heading detection. Tests cover rendered output. File operations
+  and CLI handling are outside the proof.
+- `make hello` builds and runs both Ada and Gleam smoke tests.
+- `make check` includes all three checks, tool versions and REUSE lint.
+- `nix flake check` runs the checks from tracked sources in a Nix build.
 
 ## License
 

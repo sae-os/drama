@@ -8,7 +8,7 @@
         system: f nixpkgs.legacyPackages.${system}
       );
       tools = pkgs: with pkgs; [
-        gnat gprbuild gnatprove
+        gnat gprbuild gnatprove z3
         gleam beamPackages.erlang rebar3
         gnumake git reuse
       ];
