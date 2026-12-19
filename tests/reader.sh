@@ -9,19 +9,31 @@ cd "$tmp"
 "$drama" init
 mkdir src/sub
 echo '- [Second](sub/chapter.md)' >> src/SUMMARY.md
-printf '# Second\n\n~~~\nprocedure Example\n~~~\n' > src/sub/chapter.md
+printf '# Second\n\n~~~\nprocedure Example\n  return "<&>";\n~~~\n' > src/sub/chapter.md
 cp "$fixture" src/introduction.md
+cat >> src/introduction.md <<'MD'
+
+Sum \(\sum_{i=1}^{n} a_{i}\).
+
+\[
+\begin{pmatrix}a_{11} & a_{12} \\ a_{21} & a_{22}\end{pmatrix}
+\]
+MD
 "$drama" build
 cd book/sub
 sed 's@<head>@<head><meta http-equiv="Content-Security-Policy" content="script-src \x27none\x27">@' chapter.html > static.html
 cat >> chapter.html <<'JS'
 <script>
 addEventListener('DOMContentLoaded', () => {
+  let copied;
+  Object.defineProperty(navigator, 'clipboard', {value: {writeText(text) { copied = text; }}});
+  document.querySelector('.code-block button').click();
   const input = document.querySelector('input');
   document.dispatchEvent(new KeyboardEvent('keydown', {key:'/'}));
   input.value = 'beacon observations';
   input.dispatchEvent(new Event('input'));
-  if (document.activeElement === input &&
+  if (copied === 'procedure Example\n  return "<&>";\n' &&
+      document.activeElement === input &&
       document.querySelector('#results a').href.endsWith('/introduction.html') &&
       document.querySelector('pre .kw').textContent === 'procedure') {
     document.body.dataset.test = 'passed';
@@ -43,3 +55,5 @@ chromium --headless --disable-background-networking --no-first-run \
     --dump-dom "file://$PWD/../index.html" > rendered.dom
 grep -q 'class="katex"' rendered.dom
 grep -q '<iframe .*title="Mermaid diagram"' rendered.dom
+grep -q '<msub>' rendered.dom
+grep -q '<mtable' rendered.dom

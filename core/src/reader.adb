@@ -25,9 +25,6 @@ package body Reader is
             Copy ("fonts/" & Simple_Name (Item));
          end Font;
       begin
-         if Theme.Extensions = "" then
-            return;
-         end if;
          if Math then
             Copy ("katex.min.js");
             Copy ("katex.min.css");

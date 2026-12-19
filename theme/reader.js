@@ -51,6 +51,33 @@
       cursor = match.index + match[0].length;
     }
     code.append(source.slice(cursor));
+
+    const pre = code.parentElement;
+    const block = document.createElement('div');
+    block.className = 'code-block';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Copy';
+    button.setAttribute('aria-live', 'polite');
+    let reset;
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(source);
+        button.textContent = 'Copied!';
+      } catch {
+        const selection = window.getSelection();
+        selection.selectAllChildren(code);
+        button.textContent = 'Selected';
+        if (document.execCommand('copy')) {
+          selection.removeAllRanges();
+          button.textContent = 'Copied!';
+        }
+      }
+      clearTimeout(reset);
+      reset = setTimeout(() => { button.textContent = 'Copy'; }, 2000);
+    });
+    pre.replaceWith(block);
+    block.append(button, pre);
   }
 })();
 
@@ -95,7 +122,7 @@
         if (!frame || !frame.src.startsWith('data:text/html')) continue;
         frame.setAttribute('sandbox', '');
         frame.title = 'Mermaid diagram';
-        el.replaceWith(frame);
+        (el.closest('.code-block') || el).replaceWith(frame);
       } catch { /* Preserve invalid diagrams. */ }
     }
   });
