@@ -1,0 +1,6 @@
+[book]
+title = "The DRAMA Guide"
+src = "src"
+
+[build]
+build-dir = "book"

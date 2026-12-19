@@ -1,6 +1,6 @@
 .PHONY: check lint tools hello
 
-check: lint tools hello test prove test-preview
+check: lint tools hello test prove test-preview reproducible
 
 lint:
 	reuse lint
@@ -57,3 +57,10 @@ test-preview: preview
 .PHONY: test-books
 test-books: build
 	sh tests/books.sh
+
+.PHONY: manual reproducible
+manual: build
+	cd manual && ../core/bin/drama check && ../core/bin/drama build
+
+reproducible: build
+	sh tests/reproducible.sh

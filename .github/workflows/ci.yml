@@ -1,0 +1,16 @@
+name: DRAMA
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@d698718aa798980d17dd749f03beae0b51183399
+      - name: Run tests, SPARK proofs, REUSE and reproducibility checks
+        run: nix flake check --no-write-lock-file -L
+      - name: Build the CLI, preview and manual
+        run: nix build --no-write-lock-file --no-link .#core .#preview .#manual

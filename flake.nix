@@ -2,7 +2,7 @@
   description = "DRAMA — Documentation Rendering and Authoring with Markdown and Ada";
   inputs.nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
 
-  outputs = { nixpkgs, ... }:
+  outputs = { self, nixpkgs, ... }:
     let
       eachSystem = f: nixpkgs.lib.genAttrs [ "x86_64-linux" ] (
         system: f nixpkgs.legacyPackages.${system}
@@ -17,17 +17,75 @@
         default = pkgs.mkShell { packages = tools pkgs; };
       });
 
-      checks = eachSystem (pkgs: {
-        bootstrap = pkgs.runCommand "drama-bootstrap" {
-          nativeBuildInputs = tools pkgs;
-        } ''
-          cp -r ${./.} source
-          chmod -R u+w source
-          cd source
-          export HOME="$TMPDIR"
-          make check
-          touch "$out"
-        '';
+      packages = eachSystem (pkgs:
+        let
+          core = pkgs.runCommand "drama-0.1.0" {
+            nativeBuildInputs = with pkgs; [ gnat gprbuild python3 gnumake ];
+            meta.mainProgram = "drama";
+          } ''
+            cp -r ${./.} source
+            chmod -R u+w source
+            cd source
+            make build
+            install -Dm755 core/bin/drama "$out/bin/drama"
+          '';
+        in {
+          inherit core;
+          default = core;
+
+          preview = pkgs.runCommand "drama-preview-0.1.0" {
+            nativeBuildInputs = with pkgs; [ gleam beamPackages.erlang ];
+            meta.mainProgram = "drama";
+          } ''
+            export HOME="$TMPDIR"
+            cp -r ${./server} server
+            chmod -R u+w server
+            cd server
+            gleam build
+            install -Dm755 ${core}/bin/drama "$out/bin/drama"
+            mkdir -p "$out/lib/preview"
+            cp build/dev/erlang/drama_preview/ebin/*.beam "$out/lib/preview/"
+            cat > "$out/bin/drama-preview" <<EOF
+            #!${pkgs.runtimeShell}
+            exec ${pkgs.beamPackages.erlang}/bin/erl -noshell -pa "$out/lib/preview" -eval 'drama_preview:main().' -extra "\$@"
+            EOF
+            chmod +x "$out/bin/drama-preview"
+          '';
+
+          manual = pkgs.runCommand "drama-manual" {} ''
+            cp -r ${./manual} guide
+            chmod -R u+w guide
+            cd guide
+            ${core}/bin/drama check
+            ${core}/bin/drama build
+            mv book "$out"
+          '';
+        });
+
+      checks = eachSystem (pkgs:
+        let packages = self.packages.${pkgs.stdenv.hostPlatform.system};
+        in {
+          inherit (packages) manual;
+          packaged = pkgs.runCommand "drama-packaged" {
+            nativeBuildInputs = [ pkgs.python3 ];
+          } ''
+            export HOME="$TMPDIR"
+            cd ${./.}
+            DRAMA_CLI=${packages.core}/bin/drama sh tests/reproducible.sh
+            DRAMA_CLI=${packages.preview}/bin/drama python3 tests/preview.py
+            touch "$out"
+          '';
+
+          bootstrap = pkgs.runCommand "drama-bootstrap" {
+            nativeBuildInputs = tools pkgs;
+          } ''
+            cp -r ${./.} source
+            chmod -R u+w source
+            cd source
+            export HOME="$TMPDIR"
+            make check
+            touch "$out"
+          '';
       });
     };
 }
