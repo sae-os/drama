@@ -1,0 +1,29 @@
+.PHONY: check lint tools hello
+
+check: lint tools hello
+
+lint:
+	reuse lint
+
+tools:
+	gnatmake --version
+	gprbuild --version
+	gnatprove --version
+	gleam --version
+	erl -version
+	rebar3 version
+
+hello:
+	@set -eu; \
+	work=$$(mktemp -d); \
+	trap 'rm -rf "$$work"' EXIT; \
+	cp -r core server "$$work/"; \
+	cd "$$work"; \
+	printf 'Hello, world!\n' > expected; \
+	gprbuild -q -p -P core/hello.gpr -cargs -gnat2022; \
+	core/obj/hello > ada.out; \
+	printf 'Ada: '; cat ada.out; \
+	cmp expected ada.out; \
+	(cd server && gleam run) > gleam.out; \
+	printf 'Gleam: '; cat gleam.out; \
+	cmp expected gleam.out
