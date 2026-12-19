@@ -34,3 +34,15 @@ It rejects asset collisions and symbolic links. Both rebuild and `drama clean`
 check the output against `.drama-files`. Added or missing paths stop cleanup.
 The list tracks paths, so editing a generated file in place does not protect
 its contents. An empty directory may be removed. A missing directory is fine.
+
+## Block parsing and proofs
+
+DRAMA accepts space-indented lists, explicit quote markers and backtick or
+tilde fences. Lists and quotes each have a 64-level limit. An open fence
+extends through the last line. Code contents stay literal and HTML-escaped.
+
+GNATprove with Z3 discharged all checks in Markdown (escaping and heading
+bounds) and Scanner (run bounds, termination and progress on a match).
+Scanner assumes the starting offset is within the string length. The Ada
+block parser, filesystem, renderer and callers are covered by tests outside
+these proofs. Run `make prove` for the per-package report.

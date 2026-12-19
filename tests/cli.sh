@@ -169,3 +169,30 @@ grep -q unrelated book/private
 printf '[book]\nsrc = "src/guide"\n[build]\nbuild-dir = "src"\n' > book.toml
 reject "$drama" clean
 test -f src/guide/README.md
+
+cd "$work"
+mkdir markdown
+cd markdown
+"$drama" init
+cat > src/introduction.md <<'END'
+> quoted
+> > nested
+
+1. one
+   - two
+2. three
+
+~~~ada
+# <literal>
+~~~
+```
+**unfinished**
+END
+"$drama" build
+grep -Fq '<blockquote><p>quoted' book/index.html
+grep -Fq '<ol><li>one<ul><li>two</li></ul>' book/index.html
+grep -Fq '<pre><code># &lt;literal&gt;' book/index.html
+grep -Fq '<pre><code>**unfinished**' book/index.html
+printf '%070d text\n' 0 | tr 0 '>' > src/introduction.md
+reject "$drama" build
+grep -q nesting err

@@ -36,9 +36,9 @@ before building so DRAMA can create its file list.
 Run these targets from the repository root inside the Nix shell.
 
 - `make test` builds the CLI and tests it in temporary book directories.
-- `make prove` runs GNATprove with Z3 on the SPARK Markdown package.
+- `make prove` runs GNATprove with Z3 on the SPARK Markdown and Scanner packages.
   It checks termination, runtime safety and result bounds for escaping
-  and heading detection. Tests cover rendered output. File operations
+  and heading detection, plus scanner bounds and progress. Tests cover rendered output. File operations
   and CLI handling are outside the proof.
 - `make hello` builds and runs both Ada and Gleam smoke tests.
 - `make check` includes all three checks, tool versions and REUSE lint.

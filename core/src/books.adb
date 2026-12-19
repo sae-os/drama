@@ -1,3 +1,4 @@
+with Blocks;
 with Publication;
 with Chapters; use Chapters;
 with Settings;
@@ -46,21 +47,12 @@ package body Books is
    end Initialize;
 
    procedure Render_Page
-     (Config : Settings.Config; Contents : Lists.Vector; Current : Item; Page : String)
+     (Config : Settings.Config; Contents : Lists.Vector; Current : Item;
+      Page : String; Document : Blocks.Tokens.Vector)
    is
       use Ada.Text_IO;
-      Source : constant String := To_String (Config.Source & "/" & Current.Source);
       Target : constant String := To_String (Config.Output) & "/" & Page;
-      Input, Output : File_Type;
-      In_Paragraph : Boolean := False;
-
-      procedure Finish_Paragraph is
-      begin
-         if In_Paragraph then
-            Put_Line (Output, "</p>");
-            In_Paragraph := False;
-         end if;
-      end Finish_Paragraph;
+      Output : File_Type;
 
       procedure Text (Value : String) is
       begin
@@ -177,37 +169,8 @@ package body Books is
          Text (Line (Start .. Line'Last));
       end Inline_Text;
 
-      procedure Render (Line : String) is
-         Level : constant Natural := Markdown.Heading_Level (Line);
-      begin
-         if (for all C of Line => C in ' ' | ASCII.HT | ASCII.CR) then
-            Finish_Paragraph;
-         elsif Level > 0 then
-            declare
-               Tag : constant String := "h" & Ada.Strings.Fixed.Trim
-                 (Level'Image, Ada.Strings.Both);
-            begin
-               Finish_Paragraph;
-               Put (Output, "<" & Tag & ">");
-               if Line'Length > Level + 1 then
-                  Text (Line (Line'First + Level + 1 .. Line'Last));
-               end if;
-               Put_Line (Output, "</" & Tag & ">");
-            end;
-         else
-            if In_Paragraph then
-               Put (Output, ' ');
-            else
-               Put (Output, "<p>");
-               In_Paragraph := True;
-            end if;
-            Inline_Text (Line);
-         end if;
-      end Render;
    begin
-      Settings.Validate (Source);
       Settings.Validate (Target);
-      Open (Input, In_File, Source);
       Ada.Directories.Create_Path (Ada.Directories.Containing_Directory (Target));
       Create (Output, Out_File, Target);
       Put_Line (Output, "<!doctype html>");
@@ -216,12 +179,27 @@ package body Books is
       Text (To_String (Config.Title));
       Put_Line (Output, "</title></head><body>");
       Navigation;
-      while not End_Of_File (Input) loop
-         Render (Get_Line (Input));
+      for Node of Document loop
+         declare
+            S : constant String := To_String (Node.Value);
+         begin
+            case Node.Form is
+               when Blocks.Markup => Put (Output, S);
+               when Blocks.Literal => Text (S);
+               when Blocks.Prose => Inline_Text (S);
+               when Blocks.Heading =>
+                  declare
+                     Level : constant Natural := Markdown.Heading_Level (S);
+                     Tag : constant String := "h" & Settings.Trim (Level'Image);
+                  begin
+                     Put (Output, "<" & Tag & ">");
+                     Text (S (Level + 2 .. S'Last));
+                     Put_Line (Output, "</" & Tag & ">");
+                  end;
+            end case;
+         end;
       end loop;
-      Finish_Paragraph;
       Put_Line (Output, "</body></html>");
-      Close (Input);
       Close (Output);
    end Render_Page;
 
@@ -240,11 +218,16 @@ package body Books is
       begin
          for Current of Contents loop
             if Current.Form = Chapter then
-               if First and Current.Page /= "index.html" then
-                  Render_Page (Temporary, Contents, Current, "index.html");
-               end if;
-               First := False;
-               Render_Page (Temporary, Contents, Current, To_String (Current.Page));
+               declare
+                  Doc : constant Blocks.Tokens.Vector :=
+                    Blocks.Read (To_String (Config.Source & "/" & Current.Source));
+               begin
+                  if First and Current.Page /= "index.html" then
+                     Render_Page (Temporary, Contents, Current, "index.html", Doc);
+                  end if;
+                  First := False;
+                  Render_Page (Temporary, Contents, Current, To_String (Current.Page), Doc);
+               end;
             end if;
          end loop;
          Publication.Publish (To_String (Config.Source), Staging, Root);

@@ -39,4 +39,4 @@ test: build
 
 .PHONY: prove
 prove:
-	gnatprove --subdirs=proof -P core/drama.gpr -u markdown.adb --prover=z3 --mode=all --checks-as-errors=on --report=all
+	gnatprove --subdirs=proof -P core/drama.gpr -u markdown.adb scanner.adb --prover=z3 --mode=all --checks-as-errors=on --report=all
