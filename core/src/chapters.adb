@@ -60,7 +60,10 @@ package body Chapters is
       return To_String (Path) & Link (Start .. Link'Last);
    end Resolve;
 
-   function Read (Root : String) return Lists.Vector is
+   function Read
+     (Root : String;
+      Missing : access procedure (Line : Positive; Path : String) := null)
+      return Lists.Vector is
       File : File_Type;
       Result : Lists.Vector;
       Outputs : Names.Set;
@@ -132,6 +135,10 @@ package body Chapters is
                end if;
                Settings.Validate (Root & "/" & Path);
                if not GNAT.OS_Lib.Is_Regular_File (Root & "/" & Path) then
+                  if Missing /= null then
+                     Missing (Number, Path);
+                     return;
+                  end if;
                   Fail ("missing chapter: " & Path);
                elsif Outputs.Contains (Page) or else (Page = "index.html" and not Outputs.Is_Empty) then
                   Fail ("duplicate output: " & Page);

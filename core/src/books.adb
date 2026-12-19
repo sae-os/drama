@@ -1,3 +1,5 @@
+with Spans;
+with Documents;
 with Publication;
 with Chapters; use Chapters;
 with Settings;
@@ -46,21 +48,12 @@ package body Books is
    end Initialize;
 
    procedure Render_Page
-     (Config : Settings.Config; Contents : Lists.Vector; Current : Item; Page : String)
+     (Config : Settings.Config; Contents : Lists.Vector; Current : Item;
+      Page : String; Document : Spans.Lists.Vector)
    is
       use Ada.Text_IO;
-      Source : constant String := To_String (Config.Source & "/" & Current.Source);
       Target : constant String := To_String (Config.Output) & "/" & Page;
-      Input, Output : File_Type;
-      In_Paragraph : Boolean := False;
-
-      procedure Finish_Paragraph is
-      begin
-         if In_Paragraph then
-            Put_Line (Output, "</p>");
-            In_Paragraph := False;
-         end if;
-      end Finish_Paragraph;
+      Output : File_Type;
 
       procedure Text (Value : String) is
       begin
@@ -129,85 +122,42 @@ package body Books is
          Put_Line (Output, "</nav>");
       end Navigation;
 
-      procedure Inline_Text (Line : String) is
-         use Ada.Strings.Fixed;
-         Start : Positive := Line'First;
-         Left, Mid, Last : Natural;
+      procedure Reference (Node : Spans.Span) is
+         use type Spans.Kind;
+         use type Spans.URL_Kind;
+         URL : constant String := To_String (Node.Value);
+         Label : constant String := To_String (Node.Label);
+         Kind : constant Spans.URL_Kind := Spans.Classify (URL);
+         Hash : constant Natural := Ada.Strings.Fixed.Index (URL, "#");
+         Dest : constant String :=
+           (if Kind = Spans.Local then Spans.Destination (To_String (Current.Source), URL)
+            else URL);
       begin
-         while Start <= Line'Last loop
-            Left := Index (Line (Start .. Line'Last), "[");
-            exit when Left = 0;
-            Mid := Index (Line (Left .. Line'Last), "](");
-            exit when Mid = 0;
-            Last := Index (Line (Mid .. Line'Last), ")");
-            exit when Last = 0;
-            Text (Line (Start .. Left - 1));
-            declare
-               Link : constant String := Line (Mid + 2 .. Last - 1);
-               Hash : constant Natural := Index (Link, "#");
-               Stop : constant Natural := (if Hash = 0 then Link'Last else Hash - 1);
-               Path : constant String := Link (Link'First .. Stop);
-               Found : Boolean := False;
-            begin
-               if Path'Length > 3 and then Path (Stop - 2 .. Stop) = ".md"
-                 and then Index (Path, ":") = 0
-               then
-                  declare
-                     Dest : constant String := Resolve (To_String (Current.Source), Path);
-                  begin
-                     for Other of Contents loop
-                        if Other.Source = Dest and Other.Form = Chapter then
-                           Put (Output, "<a href=""");
-                           Text (Relative (Page, To_String (Other.Page)) & Link (Stop + 1 .. Link'Last));
-                           Put (Output, """>");
-                           Text (Line (Left + 1 .. Mid - 1));
-                           Put (Output, "</a>");
-                           Found := True;
-                           exit;
-                        end if;
-                     end loop;
-                  end;
-               end if;
-               if not Found then
-                  Text (Line (Left .. Last));
-               end if;
-            end;
-            Start := Last + 1;
-         end loop;
-         Text (Line (Start .. Line'Last));
-      end Inline_Text;
-
-      procedure Render (Line : String) is
-         Level : constant Natural := Markdown.Heading_Level (Line);
-      begin
-         if (for all C of Line => C in ' ' | ASCII.HT | ASCII.CR) then
-            Finish_Paragraph;
-         elsif Level > 0 then
-            declare
-               Tag : constant String := "h" & Ada.Strings.Fixed.Trim
-                 (Level'Image, Ada.Strings.Both);
-            begin
-               Finish_Paragraph;
-               Put (Output, "<" & Tag & ">");
-               if Line'Length > Level + 1 then
-                  Text (Line (Line'First + Level + 1 .. Line'Last));
-               end if;
-               Put_Line (Output, "</" & Tag & ">");
-            end;
-         else
-            if In_Paragraph then
-               Put (Output, ' ');
-            else
-               Put (Output, "<p>");
-               In_Paragraph := True;
-            end if;
-            Inline_Text (Line);
+         if Kind = Spans.Unsafe or else Dest = "" then
+            Text (Label);
+            return;
          end if;
-      end Render;
+         Put (Output, (if Node.Form = Spans.Image then "<img src=""" else "<a href="""));
+         if Kind = Spans.External or else Hash = 1 then
+            Text (URL);
+         else
+            Text (Relative (Page, Dest));
+            if Hash /= 0 then
+               Text (URL (Hash .. URL'Last));
+            end if;
+         end if;
+         if Node.Form = Spans.Image then
+            Put (Output, """ alt=""");
+            Text (Label);
+            Put (Output, """>");
+         else
+            Put (Output, """>");
+            Text (Label);
+            Put (Output, "</a>");
+         end if;
+      end Reference;
    begin
-      Settings.Validate (Source);
       Settings.Validate (Target);
-      Open (Input, In_File, Source);
       Ada.Directories.Create_Path (Ada.Directories.Containing_Directory (Target));
       Create (Output, Out_File, Target);
       Put_Line (Output, "<!doctype html>");
@@ -216,18 +166,29 @@ package body Books is
       Text (To_String (Config.Title));
       Put_Line (Output, "</title></head><body>");
       Navigation;
-      while not End_Of_File (Input) loop
-         Render (Get_Line (Input));
+      for Node of Document loop
+         declare
+            S : constant String := To_String (Node.Value);
+         begin
+            case Node.Form is
+               when Spans.Markup => Put (Output, S);
+               when Spans.Literal => Text (S);
+               when Spans.Link | Spans.Image => Reference (Node);
+               when Spans.Anchor =>
+                  Put (Output, "<" & To_String (Node.Label) & " id=""");
+                  Text (S);
+                  Put (Output, """>");
+            end case;
+         end;
       end loop;
-      Finish_Paragraph;
       Put_Line (Output, "</body></html>");
-      Close (Input);
       Close (Output);
    end Render_Page;
 
    procedure Build is
       Config : constant Settings.Config := Settings.Load;
       Contents : constant Lists.Vector := Read (To_String (Config.Source));
+      Book : constant Documents.Pages.Map := Documents.Load (To_String (Config.Source), Contents);
       First : Boolean := True;
       Root : constant String := To_String (Config.Output);
       Staging : constant String := Root & ".drama-tmp";
@@ -240,11 +201,15 @@ package body Books is
       begin
          for Current of Contents loop
             if Current.Form = Chapter then
-               if First and Current.Page /= "index.html" then
-                  Render_Page (Temporary, Contents, Current, "index.html");
-               end if;
-               First := False;
-               Render_Page (Temporary, Contents, Current, To_String (Current.Page));
+               declare
+                  Doc : Spans.Lists.Vector renames Book (To_String (Current.Page));
+               begin
+                  if First and Current.Page /= "index.html" then
+                     Render_Page (Temporary, Contents, Current, "index.html", Doc);
+                  end if;
+                  First := False;
+                  Render_Page (Temporary, Contents, Current, To_String (Current.Page), Doc);
+               end;
             end if;
          end loop;
          Publication.Publish (To_String (Config.Source), Staging, Root);
@@ -254,6 +219,12 @@ package body Books is
             raise;
       end;
    end Build;
+
+   procedure Check is
+      Config : constant Settings.Config := Settings.Load;
+   begin
+      Documents.Check (To_String (Config.Source));
+   end Check;
 
    procedure Clean is
       Config : constant Settings.Config := Settings.Load;

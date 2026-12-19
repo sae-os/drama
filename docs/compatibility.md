@@ -34,3 +34,42 @@ It rejects asset collisions and symbolic links. Both rebuild and `drama clean`
 check the output against `.drama-files`. Added or missing paths stop cleanup.
 The list tracks paths, so editing a generated file in place does not protect
 its contents. An empty directory may be removed. A missing directory is fine.
+
+## Block parsing and proofs
+
+DRAMA accepts space-indented lists, explicit quote markers and backtick or
+tilde fences. Lists and quotes each have a 64-level limit. An open fence
+extends through the last line. Code contents stay literal and HTML-escaped.
+
+GNATprove with Z3 discharged all checks in Markdown (escaping and heading
+bounds) and Scanner (run bounds, termination and progress on a match).
+Scanner assumes the starting offset is within the string length. The Ada
+block parser, filesystem, renderer and callers are covered by tests outside
+these proofs. Run `make prove` for the per-package report.
+
+## Inline content
+
+The reader accepts single-line emphasis, strong text, code spans, links,
+images and simple pipe tables. Raw HTML is escaped. Attribute values escape
+both quote characters. Links support local paths, fragments, HTTP, HTTPS
+and mailto. Unsupported schemes and absolute paths render as plain labels.
+
+Heading IDs lowercase ASCII letters, preserve non-ASCII bytes, turn spaces
+into hyphens and drop ASCII punctuation except hyphens and underscores.
+Repeated IDs gain numeric suffixes starting at `-1`. The slug uses the
+source heading, so inline formatting can differ from the reference.
+Table alignment, escaped cell separators and nested link labels are unsupported.
+
+## Offline checks
+
+`drama check` uses the same parsed chapters as the renderer. It checks local
+links against published chapter names, output pages, heading IDs and source
+assets. It skips external URLs and code examples. Missing files listed in the
+summary and broken inline targets produce line diagnostics and a nonzero exit.
+Invalid configuration or malformed summaries can stop parsing early.
+
+Local paths use literal filenames. Query strings and percent decoding are
+unsupported. Fragment checks apply to generated chapters, including forward
+references. The reference fixtures compare chapter order, link targets,
+heading IDs and strong text. Unlike the reference theme, heading text has no
+self-link, and navigation omits prefetch hints.

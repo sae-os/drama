@@ -36,7 +36,7 @@ cd fresh
 reject "$drama" build
 "$drama" init
 PATH=/nonexistent "$drama" build
-grep -Fxq '<h1>Introduction</h1>' book/index.html
+grep -Fxq '<h1 id="introduction">Introduction</h1>' book/index.html
 grep -Fxq '<p>Welcome to your book.</p>' book/index.html
 
 cat > src/introduction.md <<'MARKDOWN'
@@ -48,9 +48,9 @@ cat > src/introduction.md <<'MARKDOWN'
 ####### Plain
 MARKDOWN
 "$drama" build
-grep -Fxq '<h2>മലയാളം &amp; &lt;HTML&gt;</h2>' book/index.html
+grep -Fxq '<h2 id="മലയാളം--html">മലയാളം &amp; &lt;HTML&gt;</h2>' book/index.html
 grep -Fxq '<p>&quot;Hello&quot; &#39;world&#39; 🌍</p>' book/index.html
-grep -Fxq '<h6>End</h6>' book/index.html
+grep -Fxq '<h6 id="end">End</h6>' book/index.html
 grep -Fxq '<p>####### Plain</p>' book/index.html
 
 : > src/introduction.md
@@ -169,3 +169,97 @@ grep -q unrelated book/private
 printf '[book]\nsrc = "src/guide"\n[build]\nbuild-dir = "src"\n' > book.toml
 reject "$drama" clean
 test -f src/guide/README.md
+
+cd "$work"
+mkdir markdown
+cd markdown
+"$drama" init
+cat > src/introduction.md <<'END'
+> quoted
+> > nested
+
+1. one
+   - two
+2. three
+
+~~~ada
+# <literal>
+~~~
+```
+**unfinished**
+END
+"$drama" build
+grep -Fq '<blockquote><p>quoted' book/index.html
+grep -Fq '<ol><li>one<ul><li>two</li></ul>' book/index.html
+grep -Fq '<pre><code># &lt;literal&gt;' book/index.html
+grep -Fq '<pre><code>**unfinished**' book/index.html
+printf '%070d text\n' 0 | tr 0 '>' > src/introduction.md
+reject "$drama" build
+grep -q nesting err
+
+cat > src/introduction.md <<'END'
+# Install!
+## Install!
+[Go](#install-1) **strong** *em* `<raw>`
+![a"b](img.png) [JS](JaVaScRiPt:alert)
+[site](https://example.org/?a=1&b="x")
+<script>unsafe</script>
+
+| Name | Value |
+| ---- | ----- |
+| *A* | **B** |
+END
+"$drama" build
+grep -Fq '<h2 id="install-1">Install!</h2>' book/index.html
+grep -Fq '<a href="#install-1">Go</a> <strong>strong</strong> <em>em</em> <code>&lt;raw&gt;</code>' book/index.html
+grep -Fq '<img src="img.png" alt="a&quot;b"> JS' book/index.html
+grep -Fq 'href="https://example.org/?a=1&amp;b=&quot;x&quot;"' book/index.html
+grep -Fq '&lt;script&gt;unsafe&lt;/script&gt;' book/index.html
+grep -Fq '<td><em>A</em></td><td><strong>B</strong></td>' book/index.html
+
+cd "$work"
+mkdir validation
+cd validation
+"$drama" init
+mkdir src/sub
+echo '- [A](sub/a.md)' >> src/SUMMARY.md
+cat > src/introduction.md <<'END'
+[Forward](sub/a.md#setup-1)
+[Offline](https://example.invalid)
+`[skip](missing.md)`
+~~~
+[ignore](#missing)
+~~~
+END
+printf '# Setup\n# Setup\n[Local](#setup) ![asset](../ok.png)\n' > src/sub/a.md
+touch src/ok.png
+PATH=/nonexistent "$drama" check
+test ! -e book
+"$drama" build
+cp -r book before
+echo '- [Missing](lost.md)' >> src/SUMMARY.md
+printf '[x](#no)\n![y](gone.png)\n[z](other.md)\n' >> src/sub/a.md
+reject "$drama" check
+grep -Fq 'SUMMARY.md:5: missing chapter: lost.md' err
+grep -Fq 'sub/a.md:4: missing anchor: #no' err
+grep -Fq 'sub/a.md:5: missing asset: gone.png' err
+grep -Fq 'sub/a.md:6: missing chapter: other.md' err
+grep -Fq '4 errors' err
+diff -r before book
+
+cd "$work"
+mkdir aliases
+cd aliases
+"$drama" init
+mkdir src/a
+printf '# Summary\n- [First](a/README.md)\n' > src/SUMMARY.md
+printf '# First\n[image](../asset.png)\n' > src/a/README.md
+touch src/asset.png
+"$drama" check
+"$drama" build
+grep -Fq 'href="asset.png"' book/index.html
+grep -Fq 'href="../asset.png"' book/a/index.html
+printf '[Missing](index.md)\n[Outside](../../outside)\n' >> src/a/README.md
+reject "$drama" check
+grep -Fq 'missing chapter: index.md' err
+grep -Fq 'invalid target: ../../outside' err

@@ -10,7 +10,10 @@ package Chapters is
    end record;
    package Lists is new Ada.Containers.Vectors (Positive, Item);
 
-   function Read (Root : String) return Lists.Vector;
+   function Read
+     (Root : String;
+      Missing : access procedure (Line : Positive; Path : String) := null)
+      return Lists.Vector;
    function Page_Name (Source : String) return String;
    function Relative (From_Page, Target : String) return String;
    function Resolve (Source, Link : String) return String;
