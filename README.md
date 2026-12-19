@@ -2,7 +2,7 @@
 
 Documentation Rendering and Authoring with Markdown and Ada
 
-DRAMA turns a Markdown chapter into a static HTML page. The Ada 2022
+DRAMA turns Markdown chapters into static HTML pages. The Ada 2022
 executable runs independently of Erlang. The Gleam preview server is still
 at the Hello World stage.
 
@@ -20,13 +20,16 @@ drama init
 drama build
 ```
 
-Open `book/index.html` in a browser. Edit `src/introduction.md` and rerun
-`drama build` to replace the page. Use one to six hash marks followed by a
+Open `book/index.html` in a browser. Edit `src/SUMMARY.md` to list chapters and rerun
+`drama build` to rebuild the book. Use one to six hash marks followed by a
 space for headings. Blank lines separate paragraphs. HTML is escaped.
 
 `drama init` creates missing starter files and preserves existing files.
-This first release uses fixed paths. It creates `book.toml` and
-`src/SUMMARY.md` but does not read configuration or chapter lists yet.
+See [supported settings](docs/compatibility.md) to change the title or paths.
+
+Use `drama clean` to remove generated output. Keep personal files outside
+the output directory. If upgrading from Stage 1, move the old output aside
+before building so DRAMA can create its file list.
 
 ## Development
 

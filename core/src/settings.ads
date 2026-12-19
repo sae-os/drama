@@ -1,0 +1,14 @@
+with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
+
+package Settings is
+   type Config is record
+      Title  : Unbounded_String := To_Unbounded_String ("My Book");
+      Source : Unbounded_String := To_Unbounded_String ("src");
+      Output : Unbounded_String := To_Unbounded_String ("book");
+   end record;
+
+   function Load return Config;
+   --  Reject unsafe components before using a relative filesystem path.
+   procedure Validate (Path : String);
+   function Trim (S : String) return String;
+end Settings;

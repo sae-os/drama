@@ -60,3 +60,112 @@ if grep -q '<p>\|<h[1-6]>' book/index.html; then exit 1; fi
 mv book/index.html saved
 ln -s ../saved book/index.html
 reject "$drama" build
+
+cd "$work"
+mkdir custom
+cd custom
+"$drama" init
+mv src chapters
+cat > book.toml <<'CONFIG'
+[book]
+title = "Fish & Chips" # a comment
+src = 'chapters'
+[build]
+build-dir = "public/site"
+CONFIG
+"$drama" build
+grep -Fq '<title>Fish &amp; Chips</title>' public/site/index.html
+test ! -e book
+echo 'build-dir = "duplicate"' >> book.toml
+reject "$drama" build
+grep -q 'duplicate' err
+printf '[book]\nsrc = 42\n' > book.toml
+reject "$drama" build
+grep -q 'book.toml:' err
+
+cd "$work"
+mkdir nested
+cd nested
+"$drama" init
+mkdir src/guide
+cat > src/SUMMARY.md <<'END'
+# Summary
+# Part One
+- [Intro](./introduction.md)
+  - [Details](guide/README.md)
+  - [Soon]()
+END
+echo '[More](guide/README.md)' > src/introduction.md
+echo '[Back](../introduction.md)' > src/guide/README.md
+"$drama" build
+grep -q 'href="guide/index.html"' book/index.html
+grep -q 'href="../introduction.html"' book/guide/index.html
+cp src/SUMMARY.md original
+for bad in missing.md ../outside.md /absolute.md introduction.md guide/index.md; do
+    cp original src/SUMMARY.md
+    touch src/guide/index.md
+    echo "- [Bad]($bad)" >> src/SUMMARY.md
+    reject "$drama" build
+done
+cp original src/SUMMARY.md
+ln -s .. src/escape
+echo '- [Bad](escape/src/introduction.md)' >> src/SUMMARY.md
+reject "$drama" build
+
+cp original src/SUMMARY.md
+reject "$drama" build
+unlink src/escape
+mkdir src/media
+printf '\000\377\012' > src/media/image.bin
+"$drama" build
+cmp src/media/image.bin book/media/image.bin
+grep -q '<strong>Part One</strong>' book/index.html
+grep -q '<span>Soon</span>' book/index.html
+grep -q 'rel="next" href="guide/index.html"' book/index.html
+grep -q 'rel="prev" href="../introduction.html"' book/guide/index.html
+echo 'keep' > book/extra
+reject "$drama" clean
+reject "$drama" build
+grep -q keep book/extra
+unlink book/extra
+ln -s ../src book/link
+reject "$drama" clean
+unlink book/link
+"$drama" clean
+"$drama" clean
+test ! -e book
+test -f src/guide/README.md
+ln -s src book
+reject "$drama" build
+reject "$drama" clean
+unlink book
+for path in src src/inside . ../outside /tmp; do
+    printf '[build]\nbuild-dir = "%s"\n' "$path" > book.toml
+    reject "$drama" clean
+    reject "$drama" build
+done
+test -f src/guide/README.md
+
+printf '[book]\nsrc = "src"\n' > book.toml
+"$drama" build
+cp book/index.html prior
+echo 'Changed' > src/introduction.md
+echo 'Conflict' > src/index.html
+reject "$drama" build
+cmp prior book/index.html
+test ! -e book.drama-tmp
+unlink src/index.html
+unlink src/media/image.bin
+"$drama" build
+grep -q Changed book/index.html
+test ! -e book/media/image.bin
+"$drama" clean
+
+mkdir book
+echo 'unrelated' > book/private
+reject "$drama" clean
+reject "$drama" build
+grep -q unrelated book/private
+printf '[book]\nsrc = "src/guide"\n[build]\nbuild-dir = "src"\n' > book.toml
+reject "$drama" clean
+test -f src/guide/README.md
