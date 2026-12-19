@@ -80,9 +80,39 @@ package body Includes is
             Invalid;
          end if;
       end Expand;
+
+      -- Recognize metadata before resolving includes. Replay the file when
+      -- the opening rule is ordinary Markdown or the closing rule is missing.
+      procedure Skip_Metadata is
+         Has_Key : Boolean := False;
+      begin
+         if End_Of_File (Input) then
+            return;
+         end if;
+         if Settings.Trim (Get_Line (Input)) = "---" then
+            Number := 1;
+            while not End_Of_File (Input) loop
+               declare
+                  Line : constant String := Settings.Trim (Get_Line (Input));
+               begin
+                  Number := Number + 1;
+                  if Line in "---" | "..." then
+                     exit when not Has_Key;
+                     return;
+                  elsif Line /= "" and then Line (1) /= '#' and then not Has_Key then
+                     exit when Index (Line, ":") < 2;
+                     Has_Key := True;
+                  end if;
+               end;
+            end loop;
+         end if;
+         Reset (Input);
+         Number := 0;
+      end Skip_Metadata;
    begin
       Settings.Validate (Root & "/" & Chapter);
       Open (Input, In_File, Root & "/" & Chapter);
+      Skip_Metadata;
       while not End_Of_File (Input) loop
          Number := Number + 1;
          declare

@@ -17,6 +17,7 @@ package body Blocks is
       Script : Unbounded_String;
       Fence_Indent : Natural := 0;
       Marker : Character := ' ';
+      In_Note, In_Definitions : Boolean := False;
       Hard_Break : Boolean := False;
       Paragraph, In_Table : Boolean := False;
       type List_Level is record
@@ -147,6 +148,18 @@ package body Blocks is
          end if;
       end End_Table;
 
+      procedure End_Extensions is
+      begin
+         if In_Note then
+            Emit ("</aside>" & ASCII.LF);
+            In_Note := False;
+         end if;
+         if In_Definitions then
+            Emit ("</dl>" & ASCII.LF);
+            In_Definitions := False;
+         end if;
+      end End_Extensions;
+
       function Fence_Text (Raw : String) return String is
          P : Positive := Raw'First;
       begin
@@ -218,6 +231,7 @@ package body Blocks is
             end if;
          end loop;
          if Count /= Quotes then
+            End_Extensions;
             End_Table;
          end if;
          Set_Quotes (Count);
@@ -230,6 +244,56 @@ package body Blocks is
             Bullet : Character := '.';
             Tag : String (1 .. 2) := "ul";
          begin
+            if In_Note then
+               if S = "" then
+                  return;
+               elsif Indent >= 4 then
+                  Emit ("<p>");
+                  Emit (S, Prose);
+                  Emit ("</p>");
+                  return;
+               end if;
+               End_Extensions;
+            end if;
+            if Ada.Strings.Fixed.Index (S, ": ") = 1 and then
+              (In_Definitions or else (Paragraph and then
+               Result (Result.Last_Index - 1).Value = "<p>"))
+            then
+               if not In_Definitions then
+                  Result.Replace_Element (Result.Last_Index - 1,
+                    (Markup, Number, To_Unbounded_String ("<dl><dt>")));
+                  Emit ("</dt>");
+                  In_Definitions := True;
+                  Paragraph := False;
+               end if;
+               Emit ("<dd>");
+               Emit (S (3 .. S'Last), Prose);
+               Emit ("</dd>");
+               return;
+            end if;
+            End_Extensions;
+            if Quotes > 0 and then S in "[!NOTE]" | "[!WARNING]" | "[!TIP]" | "[!CAUTION]" | "[!IMPORTANT]" then
+               Finish;
+               Emit ("<strong class=""alert"">" & S (3 .. S'Last - 1) & "</strong>");
+               return;
+            end if;
+            if Ada.Strings.Fixed.Index (S, "[^") = 1 and then Ada.Strings.Fixed.Index (S, "]:") > 3 then
+               declare
+                  Mid : constant Positive := Ada.Strings.Fixed.Index (S, "]:");
+               begin
+                  Finish;
+                  End_Table;
+                  while Depth > 0 loop
+                     Pop;
+                  end loop;
+                  Emit (S (3 .. Mid - 1), Footnote);
+                  Emit ("<p>");
+                  Emit (Settings.Trim (S (Mid + 2 .. S'Last)), Prose);
+                  Emit ("</p>");
+                  In_Note := True;
+                  return;
+               end;
+            end if;
             if In_Table and then Ada.Strings.Fixed.Index (S, "|") /= 0 then
                Row (S, "td");
                return;
@@ -375,6 +439,7 @@ package body Blocks is
       if Fence > 0 then
          Emit ("</code></pre>" & ASCII.LF);
       end if;
+      End_Extensions;
       End_Table;
       Finish;
       Set_Quotes (0);

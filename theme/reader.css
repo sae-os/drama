@@ -63,3 +63,6 @@ input\[type=search\] { width: 100%; padding: .55em 1em; font: inherit; color: in
   main { padding-top: 1.5rem }
   #search { width: 100% }
 }
+.alert, dt { color: var(--accent); font-weight: 700 }
+aside { border-top: 1px solid var(--line); margin-top: 2rem; padding: .8rem 0; color: var(--muted) }
+aside p { font-size: .9rem; margin: .3rem 0 }

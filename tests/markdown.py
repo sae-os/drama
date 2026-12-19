@@ -22,6 +22,9 @@ STRESS = [
     "# Sample only\n```python", "&lt;script&gt;alert(7)&lt;/script&gt;",
 ]
 ABSENT = ['id="sample-only"', "<script>alert", 'data-id="private"']
+STRESS += ['class="alert">WARNING', 'href="#fn-tide"', '<aside id="fn-tide">',
+           '<p>Record the time.</p>', '<dl><dt>Bearing</dt><dd>A compass direction.</dd>']
+ABSENT += ["draft: false", "Weather log", "[!NOTE]"]
 GFM += [
     (r"~~**log**~~", "<del><strong>log</strong></del>"),
     ("- [X] map", 'type="checkbox" disabled checked'),
@@ -68,6 +71,7 @@ def run(group):
                 assert expected in html, expected
             for unexpected in ABSENT:
                 assert unexpected not in html, unexpected
+            assert "keep: this" in render(root, "---\nkeep: this\n# No closing fence")
             print(f"Stress fixture: {len(STRESS) + len(ABSENT)} assertions passed")
         else:
             cases = COMMON if group == "commonmark" else GFM

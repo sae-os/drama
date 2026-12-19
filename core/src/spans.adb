@@ -129,6 +129,14 @@ package body Spans is
                I := I + 1;
                return;
             end if;
+            if not Is_Image and then Mid > Left + 1 and then S (Left) = '^' then
+               Flush;
+               Emit (Markup, "<sup>");
+               Emit (Link, "#fn-" & Slug (S (Left + 1 .. Mid - 1)), S (Left + 1 .. Mid - 1));
+               Emit (Markup, "</sup>");
+               Advance (Mid + 1);
+               return;
+            end if;
             if Mid < S'Last and then S (Mid + 1) = '(' then
                declare
                   Balance : Natural := 1;
@@ -324,7 +332,9 @@ package body Spans is
       end Heading;
    begin
       for Node of Document loop
-         if Node.Form = Blocks.Prose then
+         if Node.Form = Blocks.Footnote then
+            Ids.Include ("fn-" & Slug (To_String (Node.Value)));
+         elsif Node.Form = Blocks.Prose then
             declare
                S : constant String := To_String (Node.Value);
                Mid : constant Natural := Index (S, "]:");
@@ -342,6 +352,9 @@ package body Spans is
                if not Definition (To_String (Node.Value)) then
                   Inline (To_String (Node.Value));
                end if;
+            when Blocks.Footnote =>
+               Emit (Anchor, "fn-" & Slug (To_String (Node.Value)), "aside");
+               Emit (Literal, To_String (Node.Value));
             when Blocks.Heading => Heading (To_String (Node.Value));
             when Blocks.Markup => Emit (Markup, To_String (Node.Value));
             when Blocks.Literal => Emit (Literal, To_String (Node.Value));
