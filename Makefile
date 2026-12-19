@@ -1,6 +1,6 @@
 .PHONY: check lint tools hello
 
-check: lint tools hello test prove
+check: lint tools hello test prove test-preview
 
 lint:
 	reuse lint
@@ -24,13 +24,14 @@ hello:
 	core/obj/hello > ada.out; \
 	printf 'Ada: '; cat ada.out; \
 	cmp expected ada.out; \
-	(cd server && gleam run) > gleam.out; \
+	(cd server && gleam run -m hello) > gleam.out; \
 	printf 'Gleam: '; cat gleam.out; \
 	cmp expected gleam.out
 
 .PHONY: build test
 
 build:
+	python3 theme/embed.py
 	gprbuild -p -P core/drama.gpr
 
 test: build
@@ -38,5 +39,16 @@ test: build
 	sh tests/reference.sh
 
 .PHONY: prove
-prove:
+prove: build
 	gnatprove --subdirs=proof -P core/drama.gpr -u markdown.adb scanner.adb --prover=z3 --mode=all --checks-as-errors=on --report=all
+
+.PHONY: preview test-preview
+preview: build
+	cd server && gleam build
+	mkdir -p core/bin/preview
+	cp server/build/dev/erlang/drama_preview/ebin/*.beam core/bin/preview/
+	install -m 755 server/launch core/bin/drama-preview
+	sed -i "1c\#!$$(command -v sh)" core/bin/drama-preview
+
+test-preview: preview
+	python3 tests/preview.py

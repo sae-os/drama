@@ -1,0 +1,3 @@
+#!/bin/sh
+set -eu
+exec erl -noshell -pa "$(dirname "$0")/preview" -eval 'drama_preview:main().' -extra "$@"

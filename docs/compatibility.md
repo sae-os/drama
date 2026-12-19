@@ -73,3 +73,26 @@ unsupported. Fragment checks apply to generated chapters, including forward
 references. The reference fixtures compare chapter order, link targets,
 heading IDs and strong text. Unlike the reference theme, heading text has no
 self-link, and navigation omits prefetch hints.
+
+## Static reader
+
+The build embeds the theme using Python 3. Generated books use only local
+assets under `_drama/`. Reserve that directory for the reader. Chapters,
+navigation and the system light or dark theme work without JavaScript.
+When enabled, scripts add chapter search and basic keyword, number and
+string highlighting. Search matches literal substrings, including code.
+Run `sh tests/reader.sh` after building with Chromium on PATH to exercise
+offline search, keyboard focus, highlighting and script-free navigation.
+
+## Live preview
+
+The Gleam watcher compares snapshots of the configuration and source tree
+every 200 ms and waits for a stable sample before rebuilding. It hashes file
+contents, so large asset trees increase disk reads. It never scans the
+configured output directory as part of a valid source tree.
+
+The OTP adapter runs the local Ada executable with `build` directly. The
+private `DRAMA_PREVIEW_PATHS` environment variable asks the CLI to print the
+validated source and output directories before rendering. The watcher changes
+the served root only after a successful build. Reload notifications use a
+same-origin WebSocket on `/_drama/reload`. Static builds do not connect to it.

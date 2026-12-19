@@ -1,3 +1,4 @@
+with Reader;
 with Spans;
 with Documents;
 with Publication;
@@ -54,6 +55,7 @@ package body Books is
       use Ada.Text_IO;
       Target : constant String := To_String (Config.Output) & "/" & Page;
       Output : File_Type;
+      Prefix : constant String := Relative (Page, "_drama/");
 
       procedure Text (Value : String) is
       begin
@@ -161,11 +163,23 @@ package body Books is
       Ada.Directories.Create_Path (Ada.Directories.Containing_Directory (Target));
       Create (Output, Out_File, Target);
       Put_Line (Output, "<!doctype html>");
-      Put (Output, "<html><head><meta charset=""utf-8"">"
+      Put_Line (Output, "<html><head><meta charset=""utf-8"">");
+      Put_Line (Output, "<meta name=""viewport"" content=""width=device-width, initial-scale=1"">");
+      Put (Output, "<link rel=""stylesheet"" href=""" & Prefix & "reader.css"">"
                 & "<title>");
       Text (To_String (Config.Title));
-      Put_Line (Output, "</title></head><body>");
+      Put_Line (Output, "</title>");
+      Put_Line (Output, "<script defer src=""" & Prefix & "index.js""></script>");
+      Put_Line (Output, "<script defer src=""" & Prefix & "reader.js""></script></head><body>");
+      Put_Line (Output, "<a class=""skip"" href=""#drama-main"">Skip to content</a>");
+      Put (Output, "<header><a href=""" & Relative (Page, "index.html") & """>");
+      Text (To_String (Config.Title));
+      Put_Line (Output, "</a><div id=""search"" role=""search"" hidden>"
+                & "<input type=""search"" aria-label=""Search chapters"" placeholder=""Search chapters  /"">"
+                & "<div id=""results"" aria-live=""polite""></div></div></header>");
+      Put_Line (Output, "<div class=""layout"">");
       Navigation;
+      Put_Line (Output, "<main id=""drama-main"" tabindex=""-1"">");
       for Node of Document loop
          declare
             S : constant String := To_String (Node.Value);
@@ -181,6 +195,7 @@ package body Books is
             end case;
          end;
       end loop;
+      Put_Line (Output, "</main></div>");
       Put_Line (Output, "</body></html>");
       Close (Output);
    end Render_Page;
@@ -212,6 +227,7 @@ package body Books is
                end;
             end if;
          end loop;
+         Reader.Write (Staging, Contents, Book);
          Publication.Publish (To_String (Config.Source), Staging, Root);
       exception
          when others =>

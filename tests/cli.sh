@@ -263,3 +263,11 @@ printf '[Missing](index.md)\n[Outside](../../outside)\n' >> src/a/README.md
 reject "$drama" check
 grep -Fq 'missing chapter: index.md' err
 grep -Fq 'invalid target: ../../outside' err
+
+# All reading content and navigation must exist without running scripts.
+grep -Fq 'href="../_drama/reader.css"' book/a/index.html
+grep -Fq 'href="#drama-main"' book/index.html
+grep -Fq 'aria-current="page"' book/index.html
+grep -Fq '<h1 id="first">First</h1>' book/index.html
+grep -Fq '"a/index.html"' book/_drama/index.js
+test -s book/_drama/reader.js

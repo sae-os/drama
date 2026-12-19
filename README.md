@@ -3,8 +3,8 @@
 Documentation Rendering and Authoring with Markdown and Ada
 
 DRAMA turns Markdown chapters into static HTML pages. The Ada 2022
-executable runs independently of Erlang. The Gleam preview server is still
-at the Hello World stage.
+core builds books independently of Erlang. An optional Gleam server
+provides a local preview.
 
 ## Build your first book
 
@@ -37,6 +37,23 @@ Use `drama clean` to remove generated output. Keep personal files outside
 the output directory. If upgrading from Stage 1, move the old output aside
 before building so DRAMA can create its file list.
 
+Use the left and right arrow keys to change chapters. Press `/` to search
+across the book, Enter to open the first match and Escape to clear it.
+Reading and chapter links work with JavaScript disabled.
+
+## Local preview
+
+Run `make preview` in the repository root inside the Nix shell. From your
+book directory, run `drama serve` to build and open a listener on
+`http://127.0.0.1:8000/`. Use `--port 0` for a free port or `--port 8080`
+for a specific port. Stop the preview with Ctrl+C. Only the generated
+directory is served. Hidden paths and symlinks are rejected.
+
+After startup, the server watches `book.toml` and the source tree. It groups
+rapid saves, runs one build at a time and reloads connected browsers after
+a successful build. If a chapter fails, fix it and save again. The server
+keeps running. The WebSocket client is added only to preview responses.
+
 ## Development
 
 Run these targets from the repository root inside the Nix shell.
@@ -47,7 +64,7 @@ Run these targets from the repository root inside the Nix shell.
   and heading detection, plus scanner bounds and progress. Tests cover rendered output. File operations
   and CLI handling are outside the proof.
 - `make hello` builds and runs both Ada and Gleam smoke tests.
-- `make check` includes all three checks, tool versions and REUSE lint.
+- `make check` includes preview integration tests, the checks above, tool versions and REUSE lint.
 - `nix flake check` runs the checks from tracked sources in a Nix build.
 
 ## License

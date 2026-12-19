@@ -1,0 +1,65 @@
+:root {
+  color-scheme: light dark;
+  --paper: #fcfbf7;
+  --ink: #242d32;
+  --muted: #59646b;
+  --line: #dadcd5;
+  --wash: #efefe9;
+  --accent: #00675d;
+  --warm: #9c4026;
+  font: 17px/1.65 system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #171d1f; --ink: #edf1eb; --muted: #b5c1c0;
+    --line: #3b4849; --wash: #232d30; --accent: #78dfc4; --warm: #ffab85;
+  }
+}
+* { box-sizing: border-box }
+body { margin: auto; max-width: 76rem; padding: 0 4vw 5rem }
+header { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; padding: 1.2rem 0; border-bottom: 1px solid var(--line) }
+header > a { font: bold 1.4rem Georgia,serif; text-decoration: none; overflow-wrap: anywhere }
+header > a::before { content: ""; display: inline-block; width: .55em; height: .85em; border: solid var(--accent); border-width: 0 .2em; transform: skew(-14deg); margin-right: .6em }
+a { color: var(--accent); text-underline-offset: .18em }
+:focus-visible { outline: 3px solid var(--warm); outline-offset: 3px }
+.skip { position: absolute; left: -100vw; background: var(--paper); padding: .5em; z-index: 3 }
+.skip:focus { left: 1rem }
+.layout { display: grid; grid-template-columns: 15rem minmax(0,1fr); gap: 6%; align-items: start }
+nav { font-size: .88rem; position: sticky; top: 0; max-height: 96vh; overflow: auto; padding: 2.6rem .45rem; overflow-wrap: anywhere }
+nav ul { list-style: none; padding: 0; margin: 0 0 1.5rem }
+nav ul ul { margin: 0 0 0 .6rem; padding-left: .6rem; border-left: 1px solid var(--line) }
+nav li > *:not(ul) { display: block; padding: .36rem .65rem; text-decoration: none }
+nav strong { letter-spacing: .08em; text-transform: uppercase; font-size: .78rem }
+nav span { color: var(--muted) }
+nav a:hover, nav [aria-current], #results a:hover { background: var(--wash) }
+nav [aria-current] { box-shadow: inset 3px 0 var(--accent); font-weight: 650 }
+nav > a { margin: 0 .8rem 0 .6rem }
+main { width: 100%; max-width: 44rem; padding-top: 2.7rem; overflow-wrap: anywhere }
+h1,h2,h3 { font-family: Georgia,serif; letter-spacing: -.025em; line-height: 1.17; margin: 1.7em 0 .55em }
+h1 { font-size: clamp(2rem,5vw,3rem) }
+h2 { font-size: 1.8rem }
+main > :first-child { margin-top: 0 }
+:target:not(main) { text-decoration: underline var(--accent); text-underline-offset: .2em }
+img { max-width: 100% }
+blockquote { border-left: 3px solid var(--accent); margin-left: 0; padding-left: 1.3em; color: var(--muted) }
+pre, code { background: var(--wash); border-radius: .3em; font: .9rem/1.65 ui-monospace,monospace }
+pre { overflow: auto; padding: 1em }
+code { padding: .12em .25em }
+pre code { padding: 0 }
+.kw { color: var(--warm); font-weight: bold }
+.str { color: var(--accent) }
+table { border-collapse: collapse; display: block; overflow: auto }
+th, td { border: 1px solid var(--line); padding: .4em .9em; text-align: left }
+th { background: var(--wash) }
+#search { margin-left: auto; position: relative; width: min(100%,19rem) }
+input { width: 100%; padding: .55em 1em; font: inherit; color: inherit; background: var(--wash); border: 1px solid var(--line); border-radius: .35rem }
+#results { position: absolute; width: 100%; z-index: 2; background: var(--paper); max-height: 55vh; overflow: auto; box-shadow: 0 8px 25px #0002 }
+#results > * { display: block; padding: .6em }
+@media (max-width: 46rem) {
+  .layout { display: block }
+  nav { position: static; max-height: 32vh; padding: 1rem .4rem; border-bottom: 1px solid var(--line) }
+  main { padding-top: 1.5rem }
+  #search { width: 100% }
+}

@@ -6,3 +6,7 @@
 
 /core/bin/
 /core/obj/
+/core/generated/
+/server/build/
+/server/manifest.toml
+/erl_crash.dump
