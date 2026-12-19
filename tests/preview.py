@@ -1,13 +1,14 @@
 """Exercise the real CLI on an ephemeral loopback port."""
 from http.client import HTTPConnection
 from pathlib import Path
+import os
 import select
 import socket
 import time
 import subprocess
 import tempfile
 
-cli = Path("core/bin/drama").resolve()
+cli = Path(os.environ.get("DRAMA_CLI", "core/bin/drama")).resolve()
 
 
 def request(path, method="GET"):

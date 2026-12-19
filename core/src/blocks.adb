@@ -1,3 +1,4 @@
+with Includes;
 with Ada.Strings.Fixed;
 with Ada.Text_IO; use Ada.Text_IO;
 with Markdown;
@@ -5,10 +6,15 @@ with Scanner; use Scanner;
 with Settings;
 
 package body Blocks is
-   function Read (Path : String) return Tokens.Vector is
-      File : File_Type;
+   function Read
+     (Root, Chapter : String;
+      On_Test : access procedure (Name : String; Line : Positive; Script : String) := null)
+      return Tokens.Vector is
+      Path : constant String := Root & "/" & Chapter;
       Result : Tokens.Vector;
       Number, Quotes, Depth, Fence : Natural := 0;
+      Test_Line : Natural := 0;
+      Script : Unbounded_String;
       Marker : Character := ' ';
       Paragraph, In_Table : Boolean := False;
       type List_Level is record
@@ -85,9 +91,10 @@ package body Blocks is
          end if;
       end End_Table;
 
-      procedure Parse (Raw : String) is
+      procedure Parse (Raw : String; Line : Positive) is
          Offset, Count : Natural := 0;
       begin
+         Number := Line;
          if Fence > 0 then
             declare
                S : constant String := Settings.Trim (Raw);
@@ -95,8 +102,16 @@ package body Blocks is
             begin
                if N >= Fence and N = S'Length then
                   Emit ("</code></pre>" & ASCII.LF);
+                  if Test_Line > 0 then
+                     On_Test (Chapter, Test_Line, To_String (Script));
+                     Script := Null_Unbounded_String;
+                     Test_Line := 0;
+                  end if;
                   Fence := 0;
                else
+                  if Test_Line > 0 then
+                     Append (Script, Raw & ASCII.LF);
+                  end if;
                   Emit (Raw & ASCII.LF, Literal);
                end if;
             end;
@@ -195,6 +210,9 @@ package body Blocks is
                Finish;
                Marker := S (1);
                Fence := Run (S, 0, Marker);
+               if On_Test /= null and then Settings.Trim (S (Fence + 1 .. S'Last)) = "sh,test" then
+                  Test_Line := Number;
+               end if;
                Emit ("<pre><code>");
             elsif Level > 0 then
                Finish;
@@ -211,13 +229,10 @@ package body Blocks is
          end;
       end Parse;
    begin
-      Settings.Validate (Path);
-      Open (File, In_File, Path);
-      while not End_Of_File (File) loop
-         Number := Number + 1;
-         Parse (Get_Line (File));
-      end loop;
-      Close (File);
+      Includes.Read (Root, Chapter, Parse'Access);
+      if Test_Line > 0 then
+         raise Data_Error with Path & ":" & Settings.Trim (Test_Line'Image) & ": unclosed sh,test";
+      end if;
       if Fence > 0 then
          Emit ("</code></pre>" & ASCII.LF);
       end if;

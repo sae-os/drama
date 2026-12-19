@@ -9,5 +9,8 @@ package Blocks is
       Value : Unbounded_String;
    end record;
    package Tokens is new Ada.Containers.Vectors (Positive, Token);
-   function Read (Path : String) return Tokens.Vector;
+   function Read
+     (Root, Chapter : String;
+      On_Test : access procedure (Name : String; Line : Positive; Script : String) := null)
+      return Tokens.Vector;
 end Blocks;

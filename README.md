@@ -41,6 +41,12 @@ Use the left and right arrow keys to change chapters. Press `/` to search
 across the book, Enter to open the first match and Escape to clear it.
 Reading and chapter links work with JavaScript disabled.
 
+## Code examples
+
+Mark a shell fence with `sh,test`. Use `drama test` to list examples.
+Only use `drama test --run` with trusted books and includes. It executes
+shell code with your permissions in the book directory.
+
 ## Local preview
 
 Run `make preview` in the repository root inside the Nix shell. From your
@@ -54,6 +60,17 @@ rapid saves, runs one build at a time and reloads connected browsers after
 a successful build. If a chapter fails, fix it and save again. The server
 keeps running. The WebSocket client is added only to preview responses.
 
+## Packages and manual
+
+On x86-64 Linux, `nix build` and `nix build .#core` produce the standalone
+CLI. Use `nix build .#preview` for the CLI with the Gleam preview helper
+and Erlang runtime. Run `./result/bin/drama --help` after either build.
+
+Run `nix build .#manual` and open `result/index.html` to read the
+[manual](manual/src/SUMMARY.md). Inside the development shell, `make manual`
+builds it in `manual/book/`. `make reproducible` compares SHA-256 hashes
+from two clean manual builds.
+
 ## Development
 
 Run these targets from the repository root inside the Nix shell.
@@ -64,7 +81,7 @@ Run these targets from the repository root inside the Nix shell.
   and heading detection, plus scanner bounds and progress. Tests cover rendered output. File operations
   and CLI handling are outside the proof.
 - `make hello` builds and runs both Ada and Gleam smoke tests.
-- `make check` includes preview integration tests, the checks above, tool versions and REUSE lint.
+- `make check` includes preview integration tests, the checks above, reproducibility, tool versions and REUSE lint.
 - `nix flake check` runs the checks from tracked sources in a Nix build.
 
 ## License

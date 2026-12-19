@@ -96,3 +96,32 @@ private `DRAMA_PREVIEW_PATHS` environment variable asks the CLI to print the
 validated source and output directories before rendering. The watcher changes
 the served root only after a successful build. Reload notifications use a
 same-origin WebSocket on `/_drama/reload`. Static builds do not connect to it.
+
+## Includes and real books
+
+Place `{{#include ../example.adb}}` on its own line, including inside a
+code fence. Paths start at the chapter directory and must stay inside the
+source tree. Symlinks are rejected. Use `:3` for line three, `:2:5` for an
+inclusive range or `:3:` and `::5` for open ends. An invalid range or
+missing file fails the build. Diagnostics for inserted text refer to the
+directive line. Includes expand once. Nested directives, named regions,
+inline substitutions, Rust-specific includes and playgrounds are unsupported.
+Non-Markdown assets are published in full even if only some lines are shown.
+
+Run `make test-books` with sibling checkouts of saeos, mess and yolo, or set
+`PROJECTS` to their absolute parent directory. The test copies selected,
+linked chapters into temporary books and checks navigation and rendering.
+It does not modify those repositories or require them in the Nix sandbox.
+
+## Executable examples
+
+Use a fenced block with the exact info string `sh,test`. Plain `sh` blocks
+are display only. Run `drama test` to list source locations without starting
+a shell. Only `drama test --run` executes marked examples, in chapter order.
+The first nonzero exit stops the run. An unclosed test fence stops discovery
+before any example runs. Build, check and preview never run examples.
+
+Each example runs in a fresh `sh -eu` process in the book directory. Examples
+inherit your environment, permissions and filesystem access. There is no
+sandbox or time limit. Review the whole book, including inserted files, before
+opting in. Only run examples from trusted books.
