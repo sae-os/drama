@@ -25,8 +25,7 @@ Open `book/index.html` in a browser. Edit `src/introduction.md` and rerun
 space for headings. Blank lines separate paragraphs. HTML is escaped.
 
 `drama init` creates missing starter files and preserves existing files.
-This first release uses fixed paths. It creates `book.toml` and
-`src/SUMMARY.md` but does not read configuration or chapter lists yet.
+See [supported settings](docs/compatibility.md) to change the title or paths.
 
 ## Development
 

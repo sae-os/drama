@@ -1,0 +1,129 @@
+with Ada.Text_IO; use Ada.Text_IO;
+with Ada.Strings.Fixed;
+with Ada.Strings.Maps;
+with GNAT.OS_Lib;
+
+package body Settings is
+   Space : constant Ada.Strings.Maps.Character_Set :=
+     Ada.Strings.Maps.To_Set (" " & ASCII.HT & ASCII.CR);
+
+   function Trim (S : String) return String is
+     (Ada.Strings.Fixed.Trim (S, Space, Space));
+
+   procedure Validate (Path : String) is
+      Start : Positive := Path'First;
+
+      procedure Check (Last : Natural) is
+      begin
+         if Path (Start .. Last) in "" | "." | ".."
+           or else GNAT.OS_Lib.Is_Symbolic_Link (Path (Path'First .. Last))
+         then
+            raise Use_Error with "unsafe or linked path: " & Path;
+         end if;
+      end Check;
+   begin
+      for I in Path'Range loop
+         if Path (I) = '/' then
+            Check (I - 1);
+            Start := I + 1;
+         elsif Path (I) = '\' or else Path (I) < ' ' then
+            raise Use_Error with "invalid path: " & Path;
+         end if;
+      end loop;
+      Check (Path'Last);
+   end Validate;
+
+   function Load return Config is
+      File : File_Type;
+      Result : Config;
+      Section : Unbounded_String;
+      Number : Natural := 0;
+      Title_Set, Source_Set, Output_Set : Boolean := False;
+
+      procedure Fail (Reason : String) is
+      begin
+         raise Data_Error with "book.toml:" & Number'Image & ": " & Reason;
+      end Fail;
+
+      procedure Parse (Line : String) is
+         Eq : constant Natural := Ada.Strings.Fixed.Index (Line, "=");
+      begin
+         if Line = "" or else Line (Line'First) = '#' then
+            return;
+         elsif Line (Line'First) = '[' then
+            declare
+               Last : constant Natural := Ada.Strings.Fixed.Index (Line, "]");
+            begin
+               if Last < 3 then
+                  Fail ("invalid section");
+               end if;
+               Section := To_Unbounded_String (Trim (Line (Line'First + 1 .. Last - 1)));
+               return;
+            end;
+         elsif Eq < 2 then
+            Fail ("expected key = value");
+         end if;
+
+         declare
+            Key : constant String := Trim (Line (Line'First .. Eq - 1));
+            Value : constant String := Trim (Line (Eq + 1 .. Line'Last));
+
+            procedure Assign (Field : out Unbounded_String; Seen : in out Boolean) is
+            begin
+               if Seen then
+                  Fail ("duplicate " & Key);
+               elsif Value'Length < 2 or else Value (1) not in '"' | ''' then
+                  Fail ("expected quoted " & Key);
+               end if;
+               for I in 2 .. Value'Last loop
+                  if Value (I) = Value (1) then
+                     declare
+                        Tail : constant String := Trim (Value (I + 1 .. Value'Last));
+                     begin
+                        if Tail /= "" and then Tail (1) /= '#' then
+                           Fail ("unexpected text after " & Key);
+                        end if;
+                     end;
+                     Field := To_Unbounded_String (Value (2 .. I - 1));
+                     Seen := True;
+                     return;
+                  elsif Value (I) = '\' and then Value (1) = '"' then
+                     Fail ("escaped strings unsupported");
+                  end if;
+               end loop;
+               Fail ("unterminated " & Key);
+            end Assign;
+         begin
+            if Section = "book" and Key = "title" then
+               Assign (Result.Title, Title_Set);
+            elsif Section = "book" and Key = "src" then
+               Assign (Result.Source, Source_Set);
+            elsif Section = "build" and Key = "build-dir" then
+               Assign (Result.Output, Output_Set);
+            end if;
+         end;
+      end Parse;
+
+      function Contains (Parent, Child : String) return Boolean is
+        (Ada.Strings.Fixed.Index (Child & "/", Parent & "/") = 1);
+   begin
+      Validate ("book.toml");
+      Open (File, In_File, "book.toml");
+      while not End_Of_File (File) loop
+         Number := Number + 1;
+         Parse (Trim (Get_Line (File)));
+      end loop;
+      Close (File);
+      declare
+         Src : constant String := To_String (Result.Source);
+         Outdir : constant String := To_String (Result.Output);
+      begin
+         Validate (Src);
+         Validate (Outdir);
+         if Contains (Src, Outdir) or else Contains (Outdir, Src) then
+            raise Use_Error with "source and output directories overlap";
+         end if;
+      end;
+      return Result;
+   end Load;
+end Settings;

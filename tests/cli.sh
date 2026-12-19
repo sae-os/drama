@@ -60,3 +60,25 @@ if grep -q '<p>\|<h[1-6]>' book/index.html; then exit 1; fi
 mv book/index.html saved
 ln -s ../saved book/index.html
 reject "$drama" build
+
+cd "$work"
+mkdir custom
+cd custom
+"$drama" init
+mv src chapters
+cat > book.toml <<'CONFIG'
+[book]
+title = "Fish & Chips" # a comment
+src = 'chapters'
+[build]
+build-dir = "public/site"
+CONFIG
+"$drama" build
+grep -Fq '<title>Fish &amp; Chips</title>' public/site/index.html
+test ! -e book
+echo 'build-dir = "duplicate"' >> book.toml
+reject "$drama" build
+grep -q 'duplicate' err
+printf '[book]\nsrc = 42\n' > book.toml
+reject "$drama" build
+grep -q 'book.toml:' err

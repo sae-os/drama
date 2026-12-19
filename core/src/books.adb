@@ -1,3 +1,5 @@
+with Settings;
+with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Markdown;
 with Ada.Strings.Fixed;
 with Ada.Directories;
@@ -43,8 +45,10 @@ package body Books is
 
    procedure Build is
       use Ada.Text_IO;
-      Source : constant String := "src/introduction.md";
-      Target : constant String := "book/index.html";
+      Config : constant Settings.Config := Settings.Load;
+      Root : constant String := To_String (Config.Output);
+      Source : constant String := To_String (Config.Source) & "/introduction.md";
+      Target : constant String := Root & "/index.html";
       Input, Output : File_Type;
       In_Paragraph : Boolean := False;
 
@@ -91,17 +95,16 @@ package body Books is
          end if;
       end Render;
    begin
-      if GNAT.OS_Lib.Is_Symbolic_Link ("book")
-        or else GNAT.OS_Lib.Is_Symbolic_Link (Target)
-      then
-         raise Use_Error with "refusing linked output path";
-      end if;
+      Settings.Validate (Source);
+      Settings.Validate (Target);
       Open (Input, In_File, Source);
-      Ada.Directories.Create_Path ("book");
+      Ada.Directories.Create_Path (Root);
       Create (Output, Out_File, Target);
       Put_Line (Output, "<!doctype html>");
-      Put_Line (Output, "<html><head><meta charset=""utf-8"">"
-                & "<title>Introduction</title></head><body>");
+      Put (Output, "<html><head><meta charset=""utf-8"">"
+                & "<title>");
+      Text (To_String (Config.Title));
+      Put_Line (Output, "</title></head><body>");
       while not End_Of_File (Input) loop
          Render (Get_Line (Input));
       end loop;

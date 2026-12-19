@@ -35,6 +35,7 @@ build:
 
 test: build
 	sh tests/cli.sh
+	sh tests/reference.sh
 
 .PHONY: prove
 prove:

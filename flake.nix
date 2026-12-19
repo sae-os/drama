@@ -10,7 +10,7 @@
       tools = pkgs: with pkgs; [
         gnat gprbuild gnatprove z3
         gleam beamPackages.erlang rebar3
-        gnumake git reuse
+        gnumake git reuse mdbook
       ];
     in {
       devShells = eachSystem (pkgs: {
