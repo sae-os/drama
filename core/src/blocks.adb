@@ -1,3 +1,4 @@
+with Includes;
 with Ada.Strings.Fixed;
 with Ada.Text_IO; use Ada.Text_IO;
 with Markdown;
@@ -5,8 +6,8 @@ with Scanner; use Scanner;
 with Settings;
 
 package body Blocks is
-   function Read (Path : String) return Tokens.Vector is
-      File : File_Type;
+   function Read (Root, Chapter : String) return Tokens.Vector is
+      Path : constant String := Root & "/" & Chapter;
       Result : Tokens.Vector;
       Number, Quotes, Depth, Fence : Natural := 0;
       Marker : Character := ' ';
@@ -85,9 +86,10 @@ package body Blocks is
          end if;
       end End_Table;
 
-      procedure Parse (Raw : String) is
+      procedure Parse (Raw : String; Line : Positive) is
          Offset, Count : Natural := 0;
       begin
+         Number := Line;
          if Fence > 0 then
             declare
                S : constant String := Settings.Trim (Raw);
@@ -211,13 +213,7 @@ package body Blocks is
          end;
       end Parse;
    begin
-      Settings.Validate (Path);
-      Open (File, In_File, Path);
-      while not End_Of_File (File) loop
-         Number := Number + 1;
-         Parse (Get_Line (File));
-      end loop;
-      Close (File);
+      Includes.Read (Root, Chapter, Parse'Access);
       if Fence > 0 then
          Emit ("</code></pre>" & ASCII.LF);
       end if;

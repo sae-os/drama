@@ -96,3 +96,19 @@ private `DRAMA_PREVIEW_PATHS` environment variable asks the CLI to print the
 validated source and output directories before rendering. The watcher changes
 the served root only after a successful build. Reload notifications use a
 same-origin WebSocket on `/_drama/reload`. Static builds do not connect to it.
+
+## Includes and real books
+
+Place `{{#include ../example.adb}}` on its own line, including inside a
+code fence. Paths start at the chapter directory and must stay inside the
+source tree. Symlinks are rejected. Use `:3` for line three, `:2:5` for an
+inclusive range or `:3:` and `::5` for open ends. An invalid range or
+missing file fails the build. Diagnostics for inserted text refer to the
+directive line. Includes expand once. Nested directives, named regions,
+inline substitutions, Rust-specific includes and playgrounds are unsupported.
+Non-Markdown assets are published in full even if only some lines are shown.
+
+Run `make test-books` with sibling checkouts of saeos, mess and yolo, or set
+`PROJECTS` to their absolute parent directory. The test copies selected,
+linked chapters into temporary books and checks navigation and rendering.
+It does not modify those repositories or require them in the Nix sandbox.

@@ -17,7 +17,7 @@ package body Documents is
       for Node of Contents loop
          if Node.Form = Chapters.Chapter then
             Result.Insert (To_String (Node.Page), Spans.Parse
-              (Blocks.Read (Root & "/" & To_String (Node.Source))));
+              (Blocks.Read (Root, To_String (Node.Source))));
          end if;
       end loop;
       return Result;

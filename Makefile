@@ -52,3 +52,7 @@ preview: build
 
 test-preview: preview
 	python3 tests/preview.py
+
+.PHONY: test-books
+test-books: build
+	sh tests/books.sh

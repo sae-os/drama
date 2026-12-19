@@ -271,3 +271,30 @@ grep -Fq 'aria-current="page"' book/index.html
 grep -Fq '<h1 id="first">First</h1>' book/index.html
 grep -Fq '"a/index.html"' book/_drama/index.js
 test -s book/_drama/reader.js
+
+cd "$work"
+mkdir includes
+cd includes
+"$drama" init
+mkdir src/chapters
+echo '- [Examples](chapters/example.md)' >> src/SUMMARY.md
+printf 'skip\n<x>\n&y\nlast\n' > src/sample.txt
+echo '## Included heading' > src/section.md
+cat > src/chapters/example.md <<'END'
+{{#include ../section.md}}
+~~~text
+{{#include ../sample.txt:2:3}}
+~~~
+END
+"$drama" check
+"$drama" build
+grep -Fq 'id="included-heading"' book/chapters/example.html
+grep -Fq '&lt;x&gt;' book/chapters/example.html
+grep -Fq '&amp;y' book/chapters/example.html
+if grep -q 'skip$\|last$' book/chapters/example.html; then exit 1; fi
+ln -s ../book.toml src/linked
+for target in missing ../book.toml linked sample.txt:3:2 sample.txt:0 sample.txt:10; do
+    echo "{{#include $target}}" > src/introduction.md
+    reject "$drama" build
+    reject "$drama" check
+done
