@@ -21,11 +21,15 @@ drama build
 ```
 
 Open `book/index.html` in a browser. Edit `src/SUMMARY.md` to list chapters and rerun
-`drama build` to replace the page. Use one to six hash marks followed by a
+`drama build` to rebuild the book. Use one to six hash marks followed by a
 space for headings. Blank lines separate paragraphs. HTML is escaped.
 
 `drama init` creates missing starter files and preserves existing files.
 See [supported settings](docs/compatibility.md) to change the title or paths.
+
+Use `drama clean` to remove generated output. Keep personal files outside
+the output directory. If upgrading from Stage 1, move the old output aside
+before building so DRAMA can create its file list.
 
 ## Development
 

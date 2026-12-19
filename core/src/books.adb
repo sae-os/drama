@@ -1,3 +1,4 @@
+with Publication;
 with Chapters; use Chapters;
 with Settings;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
@@ -67,6 +68,66 @@ package body Books is
             Put (Output, Markdown.Escape (C));
          end loop;
       end Text;
+
+      procedure Navigation is
+         Depth : Natural := 0;
+         Previous, Following : Unbounded_String;
+         Seen, Started : Boolean := False;
+
+         procedure Link (Target, Label, Attributes : String) is
+         begin
+            Put (Output, "<a " & Attributes & "href=""");
+            Text (Relative (Page, Target));
+            Put (Output, """>");
+            Text (Label);
+            Put (Output, "</a>");
+         end Link;
+      begin
+         Put_Line (Output, "<nav aria-label=""Chapters""><ul>");
+         for Node of Contents loop
+            if Node.Depth > Depth then
+               Put (Output, "<ul>");
+            elsif Started then
+               Put (Output, "</li>");
+               for I in Node.Depth + 1 .. Depth loop
+                  Put (Output, "</ul></li>");
+               end loop;
+            end if;
+            Started := True;
+            Depth := Node.Depth;
+            Put (Output, "<li>");
+            case Node.Form is
+               when Part =>
+                  Put (Output, "<strong>");
+                  Text (To_String (Node.Label));
+                  Put (Output, "</strong>");
+               when Draft =>
+                  Put (Output, "<span>");
+                  Text (To_String (Node.Label));
+                  Put (Output, "</span>");
+               when Chapter =>
+                  Link (To_String (Node.Page), To_String (Node.Label),
+                        (if Node = Current then "aria-current=""page"" " else ""));
+                  if Node = Current then
+                     Seen := True;
+                  elsif not Seen then
+                     Previous := Node.Page;
+                  elsif Following = "" then
+                     Following := Node.Page;
+                  end if;
+            end case;
+         end loop;
+         for I in 0 .. Depth loop
+            Put (Output, "</li></ul>");
+         end loop;
+         if Previous /= "" then
+            Link (To_String (Previous), "Previous", "rel=""prev"" ");
+         end if;
+         if Following /= "" then
+            Link (To_String (Following), "Next", "rel=""next"" ");
+         end if;
+         Put_Line (Output, "</nav>");
+      end Navigation;
 
       procedure Inline_Text (Line : String) is
          use Ada.Strings.Fixed;
@@ -154,6 +215,7 @@ package body Books is
                 & "<title>");
       Text (To_String (Config.Title));
       Put_Line (Output, "</title></head><body>");
+      Navigation;
       while not End_Of_File (Input) loop
          Render (Get_Line (Input));
       end loop;
@@ -167,15 +229,35 @@ package body Books is
       Config : constant Settings.Config := Settings.Load;
       Contents : constant Lists.Vector := Read (To_String (Config.Source));
       First : Boolean := True;
+      Root : constant String := To_String (Config.Output);
+      Staging : constant String := Root & ".drama-tmp";
+      Temporary : Settings.Config := Config;
    begin
-      for Current of Contents loop
-         if Current.Form = Chapter then
-            if First and Current.Page /= "index.html" then
-               Render_Page (Config, Contents, Current, "index.html");
+      Settings.Validate (Staging);
+      Ada.Directories.Create_Path (Ada.Directories.Containing_Directory (Root));
+      Ada.Directories.Create_Directory (Staging);
+      Temporary.Output := To_Unbounded_String (Staging);
+      begin
+         for Current of Contents loop
+            if Current.Form = Chapter then
+               if First and Current.Page /= "index.html" then
+                  Render_Page (Temporary, Contents, Current, "index.html");
+               end if;
+               First := False;
+               Render_Page (Temporary, Contents, Current, To_String (Current.Page));
             end if;
-            First := False;
-            Render_Page (Config, Contents, Current, To_String (Current.Page));
-         end if;
-      end loop;
+         end loop;
+         Publication.Publish (To_String (Config.Source), Staging, Root);
+      exception
+         when others =>
+            Ada.Directories.Delete_Tree (Staging);
+            raise;
+      end;
    end Build;
+
+   procedure Clean is
+      Config : constant Settings.Config := Settings.Load;
+   begin
+      Publication.Clean (To_String (Config.Output));
+   end Clean;
 end Books;

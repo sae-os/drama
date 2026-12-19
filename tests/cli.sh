@@ -111,3 +111,61 @@ cp original src/SUMMARY.md
 ln -s .. src/escape
 echo '- [Bad](escape/src/introduction.md)' >> src/SUMMARY.md
 reject "$drama" build
+
+cp original src/SUMMARY.md
+reject "$drama" build
+unlink src/escape
+mkdir src/media
+printf '\000\377\012' > src/media/image.bin
+"$drama" build
+cmp src/media/image.bin book/media/image.bin
+grep -q '<strong>Part One</strong>' book/index.html
+grep -q '<span>Soon</span>' book/index.html
+grep -q 'rel="next" href="guide/index.html"' book/index.html
+grep -q 'rel="prev" href="../introduction.html"' book/guide/index.html
+echo 'keep' > book/extra
+reject "$drama" clean
+reject "$drama" build
+grep -q keep book/extra
+unlink book/extra
+ln -s ../src book/link
+reject "$drama" clean
+unlink book/link
+"$drama" clean
+"$drama" clean
+test ! -e book
+test -f src/guide/README.md
+ln -s src book
+reject "$drama" build
+reject "$drama" clean
+unlink book
+for path in src src/inside . ../outside /tmp; do
+    printf '[build]\nbuild-dir = "%s"\n' "$path" > book.toml
+    reject "$drama" clean
+    reject "$drama" build
+done
+test -f src/guide/README.md
+
+printf '[book]\nsrc = "src"\n' > book.toml
+"$drama" build
+cp book/index.html prior
+echo 'Changed' > src/introduction.md
+echo 'Conflict' > src/index.html
+reject "$drama" build
+cmp prior book/index.html
+test ! -e book.drama-tmp
+unlink src/index.html
+unlink src/media/image.bin
+"$drama" build
+grep -q Changed book/index.html
+test ! -e book/media/image.bin
+"$drama" clean
+
+mkdir book
+echo 'unrelated' > book/private
+reject "$drama" clean
+reject "$drama" build
+grep -q unrelated book/private
+printf '[book]\nsrc = "src/guide"\n[build]\nbuild-dir = "src"\n' > book.toml
+reject "$drama" clean
+test -f src/guide/README.md

@@ -125,6 +125,11 @@ package body Chapters is
                Path : constant String := Resolve ("SUMMARY.md", Link);
                Page : constant String := Page_Name (Path);
             begin
+               if Index (Path, ":") /= 0 or else Index (Path, "#") /= 0
+                 or else Index (Path, "?") /= 0
+               then
+                  Fail ("invalid chapter URL: " & Path);
+               end if;
                Settings.Validate (Root & "/" & Path);
                if not GNAT.OS_Lib.Is_Regular_File (Root & "/" & Path) then
                   Fail ("missing chapter: " & Path);

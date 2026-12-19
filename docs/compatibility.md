@@ -22,3 +22,15 @@ entries. The first published page also appears at `index.html`. A directory's
 `README.md` becomes its index. Missing chapters, output collisions and paths
 outside the source tree stop the build. Simple inline links to listed Markdown
 chapters resolve relative to the linking chapter.
+
+## Output and cleanup
+
+Each page has nested chapter navigation and previous/next links that skip
+drafts. Non-Markdown files under the source directory are copied verbatim,
+including hidden files. Keep private files out of that directory.
+
+The builder renders into a fresh sibling directory before replacing output.
+It rejects asset collisions and symbolic links. Both rebuild and `drama clean`
+check the output against `.drama-files`. Added or missing paths stop cleanup.
+The list tracks paths, so editing a generated file in place does not protect
+its contents. An empty directory may be removed. A missing directory is fine.
