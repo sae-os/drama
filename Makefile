@@ -64,3 +64,9 @@ manual: build
 
 reproducible: build
 	sh tests/reproducible.sh
+
+.PHONY: test-commonmark test-gfm test-stress
+test-commonmark test-gfm test-stress: build
+	python3 tests/markdown.py $(@:test-%=%)
+
+test: test-commonmark test-gfm test-stress
