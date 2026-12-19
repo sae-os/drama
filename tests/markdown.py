@@ -7,6 +7,7 @@ import tempfile
 CLI = Path("core/bin/drama").resolve()
 FIXTURE = Path(__file__).with_name("field-notes.md")
 COMMON = [
+    ("    north\n    south", "<pre><code>north\nsouth\n</code></pre>"),
     ("# Dawn", '<h1 id="dawn">Dawn</h1>'),
     ("**wind**", "<strong>wind</strong>"),
     ("`<wind>`", "<code>&lt;wind&gt;</code>"),

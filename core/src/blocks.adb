@@ -17,7 +17,8 @@ package body Blocks is
       Script : Unbounded_String;
       Fence_Indent : Natural := 0;
       Marker : Character := ' ';
-      In_Math : Boolean := False;
+      In_Math, Indented : Boolean := False;
+      Blank_Lines : Natural := 0;
       Details : Natural := 0;
       In_Note, In_Definitions : Boolean := False;
       Hard_Break : Boolean := False;
@@ -231,6 +232,35 @@ package body Blocks is
             return;
          end if;
 
+         if Depth = 0 and then Quotes = 0 and then not Paragraph
+           and then not In_Note and then Details = 0
+         then
+            if Indented and then Settings.Trim (Raw) = "" then
+               Blank_Lines := Blank_Lines + 1;
+               return;
+            elsif (Raw'Length > 0 and then Raw (Raw'First) = ASCII.HT)
+              or else (Raw'Length >= 4 and then Raw (Raw'First .. Raw'First + 3) = "    ")
+            then
+               if not Indented then
+                  End_Table;
+                  End_Extensions;
+                  Emit ("<pre><code>");
+                  Indented := True;
+               end if;
+               for I in 1 .. Blank_Lines loop
+                  Emit ("" & ASCII.LF, Literal);
+               end loop;
+               Blank_Lines := 0;
+               Emit (Raw (Raw'First + (if Raw (Raw'First) = ASCII.HT then 1 else 4) .. Raw'Last)
+                     & ASCII.LF, Literal);
+               return;
+            elsif Indented then
+               Emit ("</code></pre>" & ASCII.LF);
+               Indented := False;
+               Blank_Lines := 0;
+            end if;
+         end if;
+
          while Offset < Raw'Length and then Raw (Raw'First + Offset) = '>' loop
             Count := Count + 1;
             if Count > Stack'Length then
@@ -349,6 +379,12 @@ package body Blocks is
                   Emit ((if S (1) = '=' then "# " else "## ") & To_String (Title.Value), Heading);
                   return;
                end;
+            end if;
+            if not Paragraph and then S (1) = '[' and then S'Length > 4
+              and then S (2) /= '^' and then Ada.Strings.Fixed.Index (S, "]:") in 3 .. S'Last - 2
+            then
+               Emit (S, Reference_Definition);
+               return;
             end if;
             if Thematic (S) then
                Finish;
@@ -470,7 +506,7 @@ package body Blocks is
       if Test_Line > 0 then
          raise Data_Error with Path & ":" & Settings.Trim (Test_Line'Image) & ": unclosed sh,test";
       end if;
-      if Fence > 0 then
+      if Fence > 0 or Indented then
          Emit ("</code></pre>" & ASCII.LF);
       end if;
       End_Extensions;

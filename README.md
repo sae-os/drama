@@ -73,6 +73,9 @@ from two clean manual builds.
 
 ## Development
 
+Run `make test-stress` for the [field notebook](tests/field-notes.md) and
+`make compatibility` for the [upstream comparison](docs/compatibility.md#regression-report).
+
 Run these targets from the repository root inside the Nix shell.
 
 - `make test` builds the CLI and tests it in temporary book directories.

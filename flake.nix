@@ -25,6 +25,16 @@
           cp ${katex}/LICENSE "$out/katex.LICENSE"
           cp ${mermaid}/LICENSE "$out/mermaid.LICENSE"
         '';
+      corpora = pkgs: {
+        COMMONMARK_SPEC = pkgs.fetchurl {
+          url = "https://spec.commonmark.org/0.31.2/spec.json";
+          sha256 = "081a3dn7dglycfazwap7674zly0m13srq427smlkxxxnjyfv4cfl";
+        };
+        GFM_SPEC = pkgs.fetchurl {
+          url = "https://raw.githubusercontent.com/github/cmark-gfm/0.29.0.gfm.13/test/spec.txt";
+          sha256 = "0747zl4596cycja48nr92fdxq2jfy4gxi1k726n8ghpypqa5i3kx";
+        };
+      };
       tools = pkgs: with pkgs; [
         gnat gprbuild gnatprove z3
         gleam beamPackages.erlang rebar3
@@ -32,7 +42,10 @@
       ];
     in {
       devShells = eachSystem (pkgs: {
-        default = pkgs.mkShell { packages = tools pkgs; DRAMA_EXTENSIONS = extensions pkgs; };
+        default = pkgs.mkShell (corpora pkgs // {
+          packages = tools pkgs;
+          DRAMA_EXTENSIONS = extensions pkgs;
+        });
       });
 
       packages = eachSystem (pkgs:
@@ -95,10 +108,10 @@
             touch "$out"
           '';
 
-          bootstrap = pkgs.runCommand "drama-bootstrap" {
+          bootstrap = pkgs.runCommand "drama-bootstrap" (corpora pkgs // {
             DRAMA_EXTENSIONS = extensions pkgs;
             nativeBuildInputs = tools pkgs;
-          } ''
+          }) ''
             cp -r ${./.} source
             chmod -R u+w source
             cd source

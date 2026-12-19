@@ -82,13 +82,6 @@ package body Spans is
       function Key (S : String) return String is
         (Ada.Characters.Handling.To_Lower (Settings.Trim (S)));
 
-      function Definition (S : String) return Boolean is
-         Mid : constant Natural := Index (S, "]:");
-      begin
-         return Mid > S'First + 1 and then S (S'First) = '['
-           and then S (S'First + 1) /= '^' and then Mid + 1 < S'Last;
-      end Definition;
-
       function Address (S : String) return String is
          Value : constant String := Settings.Trim (S);
          Space : constant Natural := Index (Value, " ");
@@ -104,6 +97,20 @@ package body Spans is
 
       procedure Inline (S : String; Depth : Natural := 0) is
          I, Start : Positive := S'First;
+         -- Cache the next closing delimiter across malformed openers.
+         Bracket_End, Tag_End : Natural := 0;
+         No_Brackets, No_Tags : Boolean := False;
+
+         function Closing (From : Positive; Mark : Character; Position : in out Natural;
+                           Exhausted : in out Boolean) return Natural is
+         begin
+            if not Exhausted and then Position < From then
+               Position := Scanner.Find (S (From .. S'Last), Mark);
+               Exhausted := Position = 0;
+            end if;
+            return Position;
+         end Closing;
+
 
          procedure Flush is
          begin
@@ -121,7 +128,7 @@ package body Spans is
          procedure Bracket is
             Is_Image : constant Boolean := S (I) = '!';
             Left : constant Positive := I + (if Is_Image then 2 else 1);
-            Mid : constant Natural := Index (S (Left .. S'Last), "]");
+            Mid : constant Natural := Closing (Left, ']', Bracket_End, No_Brackets);
             Last : Natural := Mid;
             URL : Unbounded_String;
          begin
@@ -183,9 +190,9 @@ package body Spans is
          end Bracket;
 
          function Safe_Tag return Boolean is
-            Last : constant Natural := Index (S (I .. S'Last), ">");
+            Last : constant Natural := Closing (I, '>', Tag_End, No_Tags);
          begin
-            if Last = 0 or else S (I .. Last) not in
+            if Last = 0 or else Last - I > 8 or else S (I .. Last) not in
               "<sub>" | "</sub>" | "<sup>" | "</sup>" | "<kbd>" | "</kbd>" |
               "<mark>" | "</mark>" | "<br>" | "<br/>" | "<br />"
             then
@@ -217,6 +224,9 @@ package body Spans is
             First : constant Positive := I + Boolean'Pos (Angle);
             Stop : Positive := First;
          begin
+            if Angle and then (No_Tags or else Tag_End > I + 512) then
+               return False;
+            end if;
             if not Angle and then I > S'First and then Word (S (I - 1)) then
                return False;
             end if;
@@ -370,12 +380,12 @@ package body Spans is
       for Node of Document loop
          if Node.Form = Blocks.Footnote then
             Ids.Include ("fn-" & Slug (To_String (Node.Value)));
-         elsif Node.Form = Blocks.Prose then
+         elsif Node.Form = Blocks.Reference_Definition then
             declare
                S : constant String := To_String (Node.Value);
                Mid : constant Natural := Index (S, "]:");
             begin
-               if Definition (S) then
+               if not Targets.Contains (Key (S (2 .. Mid - 1))) then
                   Targets.Include (Key (S (2 .. Mid - 1)), Address (S (Mid + 2 .. S'Last)));
                end if;
             end;
@@ -384,10 +394,8 @@ package body Spans is
       for Node of Document loop
          Number := Node.Line;
          case Node.Form is
-            when Blocks.Prose =>
-               if not Definition (To_String (Node.Value)) then
-                  Inline (To_String (Node.Value));
-               end if;
+            when Blocks.Prose => Inline (To_String (Node.Value));
+            when Blocks.Reference_Definition => null;
             when Blocks.Footnote =>
                Emit (Anchor, "fn-" & Slug (To_String (Node.Value)), "aside");
                Emit (Literal, To_String (Node.Value));

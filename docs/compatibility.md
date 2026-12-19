@@ -150,3 +150,35 @@ builder copies the relevant assets and licenses into the book only when
 needed. The reader renders math with trust disabled and diagrams in sandboxed
 frames. Without scripts, readers see the source. Run `nix develop` again
 after upgrading to make the new assets available to `make build`.
+
+## Regression report
+
+Run `make compatibility` inside the pinned Nix shell. It builds a temporary
+chapter for each example from [CommonMark 0.31.2](https://spec.commonmark.org/0.31.2/)
+and [cmark-gfm 0.29.0.gfm.13](https://github.com/github/cmark-gfm/blob/0.29.0.gfm.13/test/spec.txt).
+The GFM corpus includes base examples and excludes two disabled cases.
+
+| Corpus | Normalized matches | Differences |
+| --- | ---: | ---: |
+| CommonMark | 245 / 652 | 407 |
+| cmark-gfm | 251 / 670 | 419 |
+
+These are HTML comparisons, not conformance certificates. The comparison
+removes the reader wrapper, generated heading IDs and selected formatting
+differences such as line breaks between block tags. It preserves inline
+spacing and code. The HTML policy, unsupported link titles, document paths,
+multiline paragraphs and list continuations account for some differences.
+
+Each baseline records matching example numbers in enabled corpus order.
+Losing any recorded match fails CI. Run `python3 -B tests/corpus.py commonmark --verbose`
+or substitute `gfm` to inspect differences. Only refresh a baseline with
+`--write-baseline` after reviewing changes.
+
+- `make test-stress` exercises an original mixed-syntax field notebook.
+- `make test-commonmark` and `make test-gfm` run focused feature regressions.
+- `make test-fuzz` generates 256 repeatable malformed chapters and times
+  four long delimiter inputs. Each build has a ten-second timeout.
+- `make prove` checks the SPARK Markdown and Scanner packages. GNATprove
+  discharged all 32 checks, including first-match and absence guarantees
+  for delimiter search. The quantified prefix invariant runs in proof only
+  to avoid quadratic rescanning. The enclosing Ada parser remains unproved.

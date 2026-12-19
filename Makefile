@@ -70,3 +70,13 @@ test-commonmark test-gfm test-stress: build
 	python3 tests/markdown.py $(@:test-%=%)
 
 test: test-commonmark test-gfm test-stress
+
+.PHONY: test-fuzz compatibility
+test-fuzz: build
+	python3 -B tests/fuzz.py
+
+compatibility: build
+	python3 -B tests/corpus.py commonmark
+	python3 -B tests/corpus.py gfm
+
+check: test-fuzz compatibility
