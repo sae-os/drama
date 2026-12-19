@@ -73,3 +73,13 @@ unsupported. Fragment checks apply to generated chapters, including forward
 references. The reference fixtures compare chapter order, link targets,
 heading IDs and strong text. Unlike the reference theme, heading text has no
 self-link, and navigation omits prefetch hints.
+
+## Static reader
+
+The build embeds the theme using Python 3. Generated books use only local
+assets under `_drama/`. Reserve that directory for the reader. Chapters,
+navigation and the system light or dark theme work without JavaScript.
+When enabled, scripts add chapter search and basic keyword, number and
+string highlighting. Search matches literal substrings, including code.
+Run `sh tests/reader.sh` after building with Chromium on PATH to exercise
+offline search, keyboard focus, highlighting and script-free navigation.

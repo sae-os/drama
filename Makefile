@@ -31,6 +31,7 @@ hello:
 .PHONY: build test
 
 build:
+	python3 theme/embed.py
 	gprbuild -p -P core/drama.gpr
 
 test: build
@@ -38,5 +39,5 @@ test: build
 	sh tests/reference.sh
 
 .PHONY: prove
-prove:
+prove: build
 	gnatprove --subdirs=proof -P core/drama.gpr -u markdown.adb scanner.adb --prover=z3 --mode=all --checks-as-errors=on --report=all

@@ -149,6 +149,10 @@ package body Spans is
          Id : Unbounded_String := To_Unbounded_String (Base);
          N : Natural := 0;
       begin
+         -- Reserve the reader UI identifiers for navigation and search.
+         if Id = "search" or Id = "results" or Id = "drama-main" then
+            Id := Id & "-1";
+         end if;
          while Ids.Contains (To_String (Id)) loop
             N := N + 1;
             Id := To_Unbounded_String (Base & "-" & Settings.Trim (N'Image));

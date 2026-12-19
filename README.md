@@ -37,6 +37,10 @@ Use `drama clean` to remove generated output. Keep personal files outside
 the output directory. If upgrading from Stage 1, move the old output aside
 before building so DRAMA can create its file list.
 
+Use the left and right arrow keys to change chapters. Press `/` to search
+across the book, Enter to open the first match and Escape to clear it.
+Reading and chapter links work with JavaScript disabled.
+
 ## Development
 
 Run these targets from the repository root inside the Nix shell.
