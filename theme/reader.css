@@ -54,7 +54,7 @@ table { border-collapse: collapse; display: block; overflow: auto }
 th, td { border: 1px solid var(--line); padding: .4em .9em; text-align: left }
 th { background: var(--wash) }
 #search { margin-left: auto; position: relative; width: min(100%,19rem) }
-input { width: 100%; padding: .55em 1em; font: inherit; color: inherit; background: var(--wash); border: 1px solid var(--line); border-radius: .35rem }
+input\[type=search\] { width: 100%; padding: .55em 1em; font: inherit; color: inherit; background: var(--wash); border: 1px solid var(--line); border-radius: .35rem }
 #results { position: absolute; width: 100%; z-index: 2; background: var(--paper); max-height: 55vh; overflow: auto; box-shadow: 0 8px 25px #0002 }
 #results > * { display: block; padding: .6em }
 @media (max-width: 46rem) {

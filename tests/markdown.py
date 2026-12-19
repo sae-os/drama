@@ -22,6 +22,15 @@ STRESS = [
     "# Sample only\n```python", "&lt;script&gt;alert(7)&lt;/script&gt;",
 ]
 ABSENT = ['id="sample-only"', "<script>alert", 'data-id="private"']
+GFM += [
+    (r"~~**log**~~", "<del><strong>log</strong></del>"),
+    ("- [X] map", 'type="checkbox" disabled checked'),
+    ("https://example.org.", 'href="https://example.org">https://example.org</a>.'),
+    ("<a@example.org>", 'href="mailto:a@example.org"'),
+    ("|a|b|\n|:-:|-:|\n|`p\\|q`|5|", 'text-align:center"><code>p|q</code>'),
+]
+STRESS += ['<code>v | w</code>', '<del><strong>Old chart</strong>', 'disabled checked',
+           'text-align:right">81', 'href="mailto:log@example.org"']
 COMMON += [
     ("Wind\n----", '<h2 id="wind">Wind</h2>'),
     ("* * *", "<hr>"),

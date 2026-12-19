@@ -62,27 +62,80 @@ package body Blocks is
          end if;
       end Set_Quotes;
 
-      procedure Row (S, Tag : String) is
-         First : Positive := S'First;
-         procedure Cell (Last : Natural) is
+      package Cells is new Ada.Containers.Vectors (Positive, Unbounded_String);
+      Alignment : Cells.Vector;
+
+      function Split (S : String) return Cells.Vector is
+         Parts : Cells.Vector;
+         Current : Unbounded_String;
+         I : Positive := S'First;
+         procedure Push is
          begin
-            Emit ("<" & Tag & ">");
-            Emit (Settings.Trim (S (First .. Last)), Prose);
-            Emit ("</" & Tag & ">");
-         end Cell;
+            Parts.Append (To_Unbounded_String (Settings.Trim (To_String (Current))));
+            Current := Null_Unbounded_String;
+         end Push;
+      begin
+         while I <= S'Last loop
+            if S (I) = '\' and then I < S'Last and then S (I + 1) = '|' then
+               Append (Current, '|');
+               I := I + 1;
+            elsif S (I) = '|' then
+               if I /= S'First then
+                  Push;
+               end if;
+            else
+               Append (Current, S (I));
+            end if;
+            I := I + 1;
+         end loop;
+         if Current /= "" then
+            Push;
+         end if;
+         return Parts;
+      end Split;
+
+      function Separator (Header, Line : String) return Boolean is
+         Parts : constant Cells.Vector := Split (Line);
+         use type Ada.Containers.Count_Type;
+      begin
+         Alignment.Clear;
+         if Parts.Is_Empty or else Parts.Length /= Split (Header).Length then
+            return False;
+         end if;
+         for Part of Parts loop
+            declare
+               S : constant String := To_String (Part);
+               Left : constant Boolean := S /= "" and then S (1) = ':';
+               Right : constant Boolean := S /= "" and then S (S'Last) = ':';
+               First : constant Natural := (if Left then 2 else 1);
+               Last : constant Natural := S'Last - Boolean'Pos (Right);
+            begin
+               if Last < First or else (for some K in First .. Last => S (K) /= '-') then
+                  return False;
+               end if;
+               Alignment.Append (To_Unbounded_String
+                 (if Left and Right then "center" elsif Right then "right"
+                  elsif Left then "left" else ""));
+            end;
+         end loop;
+         return True;
+      end Separator;
+
+      procedure Row (S, Tag : String) is
+         Parts : constant Cells.Vector := Split (S);
       begin
          Emit ("<tr>");
-         for I in S'Range loop
-            if S (I) = '|' then
-               if I /= S'First then
-                  Cell (I - 1);
-               end if;
-               First := I + 1;
+         for I in 1 .. Alignment.Last_Index loop
+            if Alignment (I) /= "" then
+               Emit ("<" & Tag & " style=""text-align:" & To_String (Alignment (I)) & """>");
+            else
+               Emit ("<" & Tag & ">");
             end if;
+            if I <= Parts.Last_Index then
+               Emit (To_String (Parts (I)), Prose);
+            end if;
+            Emit ("</" & Tag & ">");
          end loop;
-         if First <= S'Last then
-            Cell (S'Last);
-         end if;
          Emit ("</tr>" & ASCII.LF);
       end Row;
 
@@ -187,16 +240,18 @@ package body Blocks is
               and then (for all C of S => C in '-' | '|' | ':' | ' ')
               and then Result (Result.Last_Index - 1).Value = "<p>"
               and then Index (Result.Last_Element.Value, "|") /= 0
+              and then Separator (To_String (Result.Last_Element.Value), S)
             then
                declare
                   Header : constant String := To_String (Result.Last_Element.Value);
+                  Header_Line : constant Positive := Result.Last_Element.Line;
                begin
                   Result.Delete_Last (2);
                   Paragraph := False;
-                  Number := Number - 1;
+                  Number := Header_Line;
                   Emit ("<table><thead>");
                   Row (Header, "th");
-                  Number := Number + 1;
+                  Number := Line;
                   Emit ("</thead><tbody>");
                   In_Table := True;
                   return;
@@ -267,6 +322,11 @@ package body Blocks is
                   Emit ("</li>");
                end if;
                Emit ("<li>");
+               if Prefix + 4 <= S'Last and then S (Prefix + 1 .. Prefix + 4) in "[ ] " | "[x] " | "[X] " then
+                  Emit (if S (Prefix + 2) = ' ' then "<input type=""checkbox"" disabled> "
+                        else "<input type=""checkbox"" disabled checked> ");
+                  Prefix := Prefix + 4;
+               end if;
                Emit (S (Prefix + 1 .. S'Last), Prose);
                return;
             end if;

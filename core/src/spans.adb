@@ -174,6 +174,45 @@ package body Spans is
             end if;
          end Bracket;
 
+         function Auto_Link return Boolean is
+            Angle : constant Boolean := S (I) = '<';
+            First : constant Positive := I + Boolean'Pos (Angle);
+            Stop : Positive := First;
+         begin
+            if not Angle and then I > S'First and then Word (S (I - 1)) then
+               return False;
+            end if;
+            if not Angle and then (I + 6 > S'Last or else S (I .. I + 3) /= "http") then
+               return False;
+            end if;
+            while Stop <= S'Last and then S (Stop) not in ' ' | ASCII.HT | '<' | '>' loop
+               Stop := Stop + 1;
+            end loop;
+            if Angle then
+               if Stop > S'Last or else S (Stop) /= '>' then
+                  return False;
+               end if;
+            else
+               while Stop > First and then S (Stop - 1) in ',' | '.' | '!' | '?' | ';' | ')' loop
+                  Stop := Stop - 1;
+               end loop;
+            end if;
+            declare
+               Label : constant String := S (First .. Stop - 1);
+               Mail : constant Boolean := Angle and then Index (Label, "@") > First
+                 and then Index (Label, ".") /= 0 and then Index (Label, ":") = 0;
+               URL : constant String := (if Mail then "mailto:" & Label else Label);
+            begin
+               if Classify (URL) /= External then
+                  return False;
+               end if;
+               Flush;
+               Emit (Link, URL, Label);
+               Advance (Stop + Boolean'Pos (Angle));
+               return True;
+            end;
+         end Auto_Link;
+
          procedure Delimited is
             C : constant Character := S (I);
             Code : constant Boolean := C = '`';
@@ -185,7 +224,7 @@ package body Spans is
               (C = '_' and then A > S'First and then B <= S'Last
                and then Word (S (A - 1)) and then Word (S (B)));
          begin
-            if First > S'Last or else
+            if (C = '~' and Width /= 2) or else First > S'Last or else
               (not Code and then (Width > 3 or else S (First) in ' ' | ASCII.HT
                or else Inside_Word (I, First)))
             then
@@ -227,11 +266,11 @@ package body Spans is
                end if;
                Emit (Markup, "</code>");
             else
-               Emit (Markup, (case Width is
-                  when 1 => "<em>", when 2 => "<strong>", when others => "<em><strong>"));
+               Emit (Markup, (if C = '~' then "<del>" else (case Width is
+                  when 1 => "<em>", when 2 => "<strong>", when others => "<em><strong>")));
                Inline (S (First .. Last - 1), Depth + 1);
-               Emit (Markup, (case Width is
-                  when 1 => "</em>", when 2 => "</strong>", when others => "</strong></em>"));
+               Emit (Markup, (if C = '~' then "</del>" else (case Width is
+                  when 1 => "</em>", when 2 => "</strong>", when others => "</strong></em>")));
             end if;
             Advance (Last + Width);
          end Delimited;
@@ -251,7 +290,9 @@ package body Spans is
               (S (I) = '!' and then I < S'Last and then S (I + 1) = '[')
             then
                Bracket;
-            elsif S (I) in '*' | '_' | '`' then
+            elsif S (I) in '<' | 'h' and then Auto_Link then
+               null;
+            elsif S (I) in '*' | '_' | '`' | '~' then
                Delimited;
             else
                I := I + 1;
