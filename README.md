@@ -41,6 +41,12 @@ Use the left and right arrow keys to change chapters. Press `/` to search
 across the book, Enter to open the first match and Escape to clear it.
 Reading and chapter links work with JavaScript disabled.
 
+## Code examples
+
+Mark a shell fence with `sh,test`. Use `drama test` to list examples.
+Only use `drama test --run` with trusted books and includes. It executes
+shell code with your permissions in the book directory.
+
 ## Local preview
 
 Run `make preview` in the repository root inside the Nix shell. From your

@@ -1,3 +1,4 @@
+with Examples;
 with Ada.Environment_Variables;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Settings;
@@ -8,9 +9,11 @@ with Ada.Command_Line; use Ada.Command_Line;
 with Ada.Text_IO; use Ada.Text_IO;
 
 procedure Drama is
-   Usage : constant String := "Usage: drama init | build | check | serve [--port N] | clean | --help | --version";
+   Usage : constant String := "Usage: drama init | build | check | test [--run] | serve [--port N] | clean | --help | --version";
 begin
-   if Argument_Count = 3 and then Argument (1) = "serve" and then Argument (2) = "--port" then
+   if Argument_Count = 2 and then Argument (1) = "test" and then Argument (2) = "--run" then
+      Examples.Test (Execute => True);
+   elsif Argument_Count = 3 and then Argument (1) = "serve" and then Argument (2) = "--port" then
       declare
          subtype Port_Number is Natural range 0 .. 65_535;
          Port : Port_Number;
@@ -25,6 +28,8 @@ begin
    elsif Argument_Count /= 1 then
       Put_Line (Standard_Error, Usage);
       Set_Exit_Status (Failure);
+   elsif Argument (1) = "test" then
+      Examples.Test (Execute => False);
    elsif Argument (1) = "init" then
       Books.Initialize;
    elsif Argument (1) = "build" then

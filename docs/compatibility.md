@@ -112,3 +112,16 @@ Run `make test-books` with sibling checkouts of saeos, mess and yolo, or set
 `PROJECTS` to their absolute parent directory. The test copies selected,
 linked chapters into temporary books and checks navigation and rendering.
 It does not modify those repositories or require them in the Nix sandbox.
+
+## Executable examples
+
+Use a fenced block with the exact info string `sh,test`. Plain `sh` blocks
+are display only. Run `drama test` to list source locations without starting
+a shell. Only `drama test --run` executes marked examples, in chapter order.
+The first nonzero exit stops the run. An unclosed test fence stops discovery
+before any example runs. Build, check and preview never run examples.
+
+Each example runs in a fresh `sh -eu` process in the book directory. Examples
+inherit your environment, permissions and filesystem access. There is no
+sandbox or time limit. Review the whole book, including inserted files, before
+opting in. Only run examples from trusted books.
