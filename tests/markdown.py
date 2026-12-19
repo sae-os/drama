@@ -22,6 +22,17 @@ STRESS = [
     "# Sample only\n```python", "&lt;script&gt;alert(7)&lt;/script&gt;",
 ]
 ABSENT = ['id="sample-only"', "<script>alert", 'data-id="private"']
+COMMON += [
+    ("***warm***", "<em><strong>warm</strong></em>"),
+    ("__map *key*__", "<strong>map <em>key</em></strong>"),
+    ("a_b_c", "<p>a_b_c</p>"),
+    ("`` `sea` ``", "<code>`sea`</code>"),
+    (r"\*no\*", "<p>*no*</p>"),
+    ("A  \nB\\\nC", "A<br>B<br>C"),
+    ("[one][x]\n\n[x]: https://example.org", 'href="https://example.org">one</a>'),
+]
+STRESS += ["<em><strong>flashlight</strong></em>", "sensor_bus_id", "Dawn<br>Dusk",
+           'href="https://example.org/radio">radio</a>']
 
 
 def render(root, text):

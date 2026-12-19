@@ -1,3 +1,5 @@
+with Scanner;
+with Ada.Containers.Indefinite_Ordered_Maps;
 with Ada.Characters.Handling;
 with Ada.Containers.Indefinite_Ordered_Sets;
 with Ada.Strings.Fixed; use Ada.Strings.Fixed;
@@ -7,6 +9,7 @@ with Markdown;
 with Settings;
 
 package body Spans is
+   use type Blocks.Kind;
    package Names is new Ada.Containers.Indefinite_Ordered_Sets (String);
 
    function Classify (URL : String) return URL_Kind is
@@ -73,67 +76,183 @@ package body Spans is
                               To_Unbounded_String (Label)));
       end Emit;
 
+      package References is new Ada.Containers.Indefinite_Ordered_Maps (String, String);
+      Targets : References.Map;
+
+      function Key (S : String) return String is
+        (Ada.Characters.Handling.To_Lower (Settings.Trim (S)));
+
+      function Definition (S : String) return Boolean is
+         Mid : constant Natural := Index (S, "]:");
+      begin
+         return Mid > S'First + 1 and then S (S'First) = '['
+           and then S (S'First + 1) /= '^' and then Mid + 1 < S'Last;
+      end Definition;
+
+      function Address (S : String) return String is
+         Value : constant String := Settings.Trim (S);
+         Space : constant Natural := Index (Value, " ");
+      begin
+         if Space > 0 then
+            return Value (1 .. Space - 1);
+         end if;
+         return Value;
+      end Address;
+
+      function Word (C : Character) return Boolean is
+        (C in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | Character'Val (128) .. Character'Last);
+
       procedure Inline (S : String; Depth : Natural := 0) is
          I, Start : Positive := S'First;
-         Last, Mid : Natural;
+
          procedure Flush is
          begin
             if Start < I then
                Emit (Literal, S (Start .. I - 1));
             end if;
          end Flush;
+
+         procedure Advance (Next : Positive) is
+         begin
+            I := Next;
+            Start := I;
+         end Advance;
+
+         procedure Bracket is
+            Is_Image : constant Boolean := S (I) = '!';
+            Left : constant Positive := I + (if Is_Image then 2 else 1);
+            Mid : constant Natural := Index (S (Left .. S'Last), "]");
+            Last : Natural := Mid;
+            URL : Unbounded_String;
+         begin
+            if Mid = 0 or else Index (S (Left .. Mid - 1), "[") /= 0 then
+               I := I + 1;
+               return;
+            end if;
+            if Mid < S'Last and then S (Mid + 1) = '(' then
+               declare
+                  Balance : Natural := 1;
+               begin
+                  Last := Mid + 2;
+                  while Last <= S'Last loop
+                     if S (Last) = '(' then
+                        Balance := Balance + 1;
+                     elsif S (Last) = ')' then
+                        Balance := Balance - 1;
+                        exit when Balance = 0;
+                     end if;
+                     Last := Last + 1;
+                  end loop;
+                  if Balance = 0 then
+                     URL := To_Unbounded_String (Address (S (Mid + 2 .. Last - 1)));
+                  end if;
+               end;
+            else
+               declare
+                  Name : Unbounded_String := To_Unbounded_String (Key (S (Left .. Mid - 1)));
+               begin
+                  if Mid < S'Last and then S (Mid + 1) = '[' then
+                     Last := Index (S (Mid + 2 .. S'Last), "]");
+                     if Last = 0 then
+                        I := I + 1;
+                        return;
+                     elsif Last > Mid + 2 then
+                        Name := To_Unbounded_String (Key (S (Mid + 2 .. Last - 1)));
+                     end if;
+                  end if;
+                  if Targets.Contains (To_String (Name)) then
+                     URL := To_Unbounded_String (Targets.Element (To_String (Name)));
+                  end if;
+               end;
+            end if;
+            if Length (URL) = 0 then
+               I := I + 1;
+            else
+               Flush;
+               Emit ((if Is_Image then Image else Link), To_String (URL), S (Left .. Mid - 1));
+               Advance (Last + 1);
+            end if;
+         end Bracket;
+
+         procedure Delimited is
+            C : constant Character := S (I);
+            Code : constant Boolean := C = '`';
+            First : constant Positive := S'First + Scanner.Run (S, I - S'First, C);
+            Width : constant Positive := First - I;
+            J : Positive := First;
+            Last : Natural := 0;
+            function Inside_Word (A, B : Positive) return Boolean is
+              (C = '_' and then A > S'First and then B <= S'Last
+               and then Word (S (A - 1)) and then Word (S (B)));
+         begin
+            if First > S'Last or else
+              (not Code and then (Width > 3 or else S (First) in ' ' | ASCII.HT
+               or else Inside_Word (I, First)))
+            then
+               I := First;
+               return;
+            end if;
+            while J <= S'Last loop
+               if not Code and then S (J) = '\' and then J < S'Last then
+                  J := J + 2;
+               elsif S (J) = C then
+                  declare
+                     Next : constant Positive := S'First + Scanner.Run (S, J - S'First, C);
+                  begin
+                     if Next - J = Width and then
+                       (Code or else (S (J - 1) not in ' ' | ASCII.HT and then not Inside_Word (J, Next)))
+                     then
+                        Last := J;
+                        exit;
+                     end if;
+                     J := Next;
+                  end;
+               else
+                  J := J + 1;
+               end if;
+            end loop;
+            if Last = 0 then
+               I := First;
+               return;
+            end if;
+            Flush;
+            if Code then
+               Emit (Markup, "<code>");
+               if S (First) = ' ' and then S (Last - 1) = ' '
+                 and then (for some K in First .. Last - 1 => S (K) /= ' ')
+               then
+                  Emit (Literal, S (First + 1 .. Last - 2));
+               else
+                  Emit (Literal, S (First .. Last - 1));
+               end if;
+               Emit (Markup, "</code>");
+            else
+               Emit (Markup, (case Width is
+                  when 1 => "<em>", when 2 => "<strong>", when others => "<em><strong>"));
+               Inline (S (First .. Last - 1), Depth + 1);
+               Emit (Markup, (case Width is
+                  when 1 => "</em>", when 2 => "</strong>", when others => "</strong></em>"));
+            end if;
+            Advance (Last + Width);
+         end Delimited;
       begin
          if Depth = 32 then
             Emit (Literal, S);
             return;
          end if;
          while I <= S'Last loop
-            if S (I) = '[' or else
+            if S (I) = '\' and then I < S'Last
+              and then S (I + 1) in '!' .. '/' | ':' .. '@' | '[' .. '`' | '{' .. '~'
+            then
+               Flush;
+               Emit (Literal, S (I + 1 .. I + 1));
+               Advance (I + 2);
+            elsif S (I) = '[' or else
               (S (I) = '!' and then I < S'Last and then S (I + 1) = '[')
             then
-               declare
-                  Is_Image : constant Boolean := S (I) = '!';
-                  Left : constant Positive := I + (if Is_Image then 2 else 1);
-               begin
-                  Mid := Index (S (Left .. S'Last), "](");
-                  if Mid /= 0 and then Index (S (Left .. Mid - 1), "[") = 0 then
-                     Last := Index (S (Mid + 2 .. S'Last), ")");
-                     if Last /= 0 then
-                        Flush;
-                        Emit ((if Is_Image then Image else Link),
-                              S (Mid + 2 .. Last - 1), S (Left .. Mid - 1));
-                        I := Last + 1;
-                        Start := I;
-                     else
-                        I := I + 1;
-                     end if;
-                  else
-                     I := I + 1;
-                  end if;
-               end;
+               Bracket;
             elsif S (I) in '*' | '_' | '`' then
-               declare
-                  Code : constant Boolean := S (I) = '`';
-                  Width : constant Positive :=
-                    (if not Code and then I < S'Last and then S (I + 1) = S (I) then 2 else 1);
-                  Tag : constant String := (if Code then "code" elsif Width = 2 then "strong" else "em");
-               begin
-                  Last := Index (S (I + Width .. S'Last), S (I .. I + Width - 1));
-                  if Last > I + Width then
-                     Flush;
-                     Emit (Markup, "<" & Tag & ">");
-                     if Code then
-                        Emit (Literal, S (I + Width .. Last - 1));
-                     else
-                        Inline (S (I + Width .. Last - 1), Depth + 1);
-                     end if;
-                     Emit (Markup, "</" & Tag & ">");
-                     I := Last + Width;
-                     Start := I;
-                  else
-                     I := I + Width;
-                  end if;
-               end;
+               Delimited;
             else
                I := I + 1;
             end if;
@@ -164,9 +283,24 @@ package body Spans is
       end Heading;
    begin
       for Node of Document loop
+         if Node.Form = Blocks.Prose then
+            declare
+               S : constant String := To_String (Node.Value);
+               Mid : constant Natural := Index (S, "]:");
+            begin
+               if Definition (S) then
+                  Targets.Include (Key (S (2 .. Mid - 1)), Address (S (Mid + 2 .. S'Last)));
+               end if;
+            end;
+         end if;
+      end loop;
+      for Node of Document loop
          Number := Node.Line;
          case Node.Form is
-            when Blocks.Prose => Inline (To_String (Node.Value));
+            when Blocks.Prose =>
+               if not Definition (To_String (Node.Value)) then
+                  Inline (To_String (Node.Value));
+               end if;
             when Blocks.Heading => Heading (To_String (Node.Value));
             when Blocks.Markup => Emit (Markup, To_String (Node.Value));
             when Blocks.Literal => Emit (Literal, To_String (Node.Value));

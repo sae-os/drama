@@ -16,6 +16,7 @@ package body Blocks is
       Test_Line : Natural := 0;
       Script : Unbounded_String;
       Marker : Character := ' ';
+      Hard_Break : Boolean := False;
       Paragraph, In_Table : Boolean := False;
       type List_Level is record
          Indent : Natural;
@@ -219,12 +220,22 @@ package body Blocks is
                Emit (S, Heading);
             else
                if Paragraph then
-                  Emit (" ");
+                  Emit ((if Hard_Break then "<br>" else " "));
                else
                   Emit ("<p>");
                   Paragraph := True;
                end if;
-               Emit (S, Prose);
+               declare
+                  Slash : Natural := 0;
+               begin
+                  for I in reverse S'Range loop
+                     exit when S (I) /= '\';
+                     Slash := Slash + 1;
+                  end loop;
+                  Hard_Break := Slash mod 2 = 1 or else
+                    (Raw'Length >= 2 and then Raw (Raw'Last - 1 .. Raw'Last) = "  ");
+                  Emit (S (1 .. S'Last - Slash mod 2), Prose);
+               end;
             end if;
          end;
       end Parse;
