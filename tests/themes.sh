@@ -61,3 +61,33 @@ cp default book.toml
 "$cli" build
 cmp original book/index.html
 test ! -e book/_drama/theme
+
+configure skin
+cp book/index.html good
+echo '{{bogus}}' >skin/page.html
+reject 'unknown slot'
+echo '{{article}}{{article}}' >skin/page.html
+reject 'duplicate slot'
+echo '{{title}}' >skin/page.html
+reject 'missing slot'
+echo '{{' >skin/page.html
+reject unterminated
+cat >skin/page.html <<'HTML'
+<!doctype html>
+<html><head><meta charset="utf-8"><title>{{title}}</title>{{assets}}</head>
+<body>{{header}}<div class="layout">{{navigation}}{{article}}</div>
+<aside>{{outline}}</aside>{{footer}}</body></html>
+HTML
+sed -i 's/My Book/Tea \& Coffee/' book.toml
+"$cli" check
+"$cli" build
+page=book/sub/guide.html
+grep -Fq '<title>Tea &amp; Coffee</title>' "$page"
+grep -Fq '<footer>Tea &amp; Coffee</footer>' "$page"
+grep -Fq '<a href="#guide">Guide</a>' "$page"
+grep -Fq 'href="../introduction.html"' "$page"
+test ! -e book/_drama/theme/page.html
+mkdir repeat
+cp -R src skin book.toml repeat
+(cd repeat && "$cli" build)
+diff -r book repeat/book
