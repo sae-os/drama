@@ -302,7 +302,7 @@ package body Books is
       begin
 
          for Node of Document loop
-            if Node.Form = Spans.Anchor and then Node.Label /= "aside" then
+            if Spans.Is_Heading (Node) then
                Start_Heading (Positive'Value (Slice (Node.Label, 2, 2)));
                Closing := "</" & Node.Label & ">" & LF;
                Put (Output, "<li><a href=""#");

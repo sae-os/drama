@@ -38,6 +38,7 @@ test: build
 	sh tests/cli.sh
 	sh tests/themes.sh
 	python3 tests/navigation.py
+	python3 tests/search.py
 	sh tests/examples.sh
 	sh tests/reference.sh
 
