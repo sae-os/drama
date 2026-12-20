@@ -2,6 +2,7 @@
 # Optional browser integration test. Only the generated fixture is opened.
 set -eu
 drama="$PWD/core/bin/drama"
+scripts="$PWD/tests"
 fixture="$PWD/tests/field-notes.md"
 skin="$PWD/docs/field-theme"
 tmp=$(mktemp -d)
@@ -75,3 +76,59 @@ JS
 chromium --headless --disable-background-networking --no-first-run \
     --user-data-dir="$tmp/profile-theme" --dump-dom "file://$PWD/themed/sub/chapter.html" > theme.dom
 grep -q 'data-theme="ready"' theme.dom
+
+# Exercise exact CSS viewport widths even when the browser enforces a minimum
+# window size. The outer document checks both normal and script-free readers.
+printf '\n[reader]\nlayout="wiki"\n' >>book.toml
+mv skin/page.html skin/unused
+mv skin/theme.js skin/unused-js
+echo '## Details' >>src/sub/chapter.md
+"$drama" build
+cd themed/sub
+python3 - <<'PY'
+from pathlib import Path
+from html import escape
+page = Path("chapter.html").read_text()
+static = page.replace("<head>", """<head><meta http-equiv="Content-Security-Policy" content="script-src 'none'">""")
+Path("widths.html").write_text("".join(
+    f'<iframe width="{width}" height="600" srcdoc="{escape(doc)}"></iframe>'
+    for width in (360, 768, 1440) for doc in (page, static)))
+PY
+cat >>widths.html <<'JS'
+<script>
+addEventListener('load', () => {
+  for (const [i, frame] of Array.from(document.querySelectorAll('iframe')).entries()) {
+    const doc = frame.contentDocument, win = frame.contentWindow;
+    const get = selector => doc.querySelector(selector);
+    const left = get('.chapters-rail'), right = get('.page-rail');
+    const width = Number(frame.width), scripted = i % 2 === 0;
+    const check = value => { if (!value) throw Error('frame ' + i); };
+    check(win.innerWidth === width && doc.documentElement.scrollWidth <= width);
+    check(get('.chapters a[rel=prev]') && get('main #details'));
+    check(left.open === (!scripted || width > 736));
+    check(right.open === (!scripted || width > 1152));
+    check(win.getComputedStyle(get('.wiki-layout')).display === (width === 360 ? 'flex' : 'grid'));
+    check(get('#search').hidden !== scripted);
+    const before = get('.reading').offsetWidth;
+    left.querySelector('summary').click();
+    if (width === 1440) check(get('.reading').offsetWidth > before);
+    if (scripted) {
+      check(get('.outline a[aria-current=location]'));
+      const input = doc.createElement('textarea');
+      doc.body.append(input);
+      const slash = new win.KeyboardEvent('keydown', {key:'/', bubbles:true, cancelable:true});
+      check(input.dispatchEvent(slash));
+    }
+    frame.dataset.checked = 'yes';
+  }
+  document.body.dataset.widths = 'passed';
+});
+</script>
+JS
+chromium --headless --disable-background-networking --no-first-run \
+    --user-data-dir="$tmp/profile-widths" --dump-dom "file://$PWD/widths.html" > widths.dom
+grep -q 'data-widths="passed"' widths.dom
+
+if command -v chromedriver >/dev/null; then
+    python3 "$scripts/reader_history.py" chapter.html
+fi

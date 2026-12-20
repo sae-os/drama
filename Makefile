@@ -37,6 +37,7 @@ build:
 test: build
 	sh tests/cli.sh
 	sh tests/themes.sh
+	python3 tests/navigation.py
 	sh tests/examples.sh
 	sh tests/reference.sh
 

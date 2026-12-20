@@ -1,3 +1,4 @@
+with Web_Links;
 with Templates;
 with Reader;
 with Spans;
@@ -69,10 +70,11 @@ package body Books is
          end loop;
       end Text;
 
+      Position : constant Location := Locate (Contents, Current);
+
       procedure Navigation is
          Depth : Natural := 0;
-         Previous, Following : Unbounded_String;
-         Seen, Started : Boolean := False;
+         Started : Boolean := False;
 
          procedure Link (Target, Label, Attributes : String) is
          begin
@@ -83,7 +85,7 @@ package body Books is
             Put (Output, "</a>");
          end Link;
       begin
-         Put_Line (Output, "<nav aria-label=""Chapters""><ul>");
+         Put_Line (Output, "<nav aria-label=""Chapters"" class=""chapters""><ul>");
          for Node of Contents loop
             if Node.Depth > Depth then
                Put (Output, "<ul>");
@@ -108,23 +110,16 @@ package body Books is
                when Chapter =>
                   Link (To_String (Node.Page), To_String (Node.Label),
                         (if Node = Current then "aria-current=""page"" " else ""));
-                  if Node = Current then
-                     Seen := True;
-                  elsif not Seen then
-                     Previous := Node.Page;
-                  elsif Following = "" then
-                     Following := Node.Page;
-                  end if;
             end case;
          end loop;
          for I in 0 .. Depth loop
             Put (Output, "</li></ul>");
          end loop;
-         if Previous /= "" then
-            Link (To_String (Previous), "Previous", "rel=""prev"" ");
+         if Position.Previous /= "" then
+            Link (To_String (Position.Previous), "Previous", "rel=""prev"" ");
          end if;
-         if Following /= "" then
-            Link (To_String (Following), "Next", "rel=""next"" ");
+         if Position.Following /= "" then
+            Link (To_String (Position.Following), "Next", "rel=""next"" ");
          end if;
          Put_Line (Output, "</nav>");
       end Navigation;
@@ -183,14 +178,22 @@ package body Books is
       procedure Header is
       begin
          Put_Line (Output, "<a class=""skip"" href=""#drama-main"">Skip to content</a>");
-         Put (Output, "<header><a href=""" & Relative (Page, "index.html") & """>");
+         Put (Output, "<header><a class=""home"" href=""" & Relative (Page, "index.html") & """>");
          if Has ("logo.svg") then
             Put (Output, "<img alt="""" src=""" & Prefix & "theme/logo.svg"">");
          end if;
          Text (To_String (Config.Title));
          Put_Line (Output, "</a><div id=""search"" role=""search"" hidden>"
                    & "<input type=""search"" aria-label=""Search chapters"" placeholder=""Search chapters  /"">"
-                   & "<div id=""results"" aria-live=""polite""></div></div></header>");
+                   & "<div id=""results"" aria-live=""polite""></div></div>");
+         if Config.Header_URL /= "" then
+            Put (Output, "<a class=""header-link"" href=""");
+            Text (To_String (Config.Header_URL));
+            Put (Output, """>");
+            Text (To_String (Config.Header_Label));
+            Put (Output, "</a>");
+         end if;
+         Put_Line (Output, "</header>");
       end Header;
 
       procedure Article is
@@ -214,13 +217,93 @@ package body Books is
          Put (Output, "</main>");
       end Article;
 
+      procedure Tools is
+         Branch : constant String := Web_Links.Encode (To_String (Config.Branch));
+         Revision : constant String := To_String (Config.Revision);
+         Source : constant String := "/" & Web_Links.Encode
+           ((if Config.Prefix = "" then "" else To_String (Config.Prefix) & "/")
+            & To_String (Config.Source & "/" & Current.Source));
+
+         procedure Action (Label, Path : String) is
+         begin
+            Put (Output, "<li><a href=""");
+            Text (To_String (Config.Repository) & "/" & Path);
+            Put (Output, """>" & Label & "</a></li>");
+         end Action;
+      begin
+         if Config.Repository = "" then
+            return;
+         end if;
+         Put (Output, "<nav aria-label=""Page tools"" class=""tools""><ul>");
+         if Revision /= "" or Branch /= "" then
+            Action ("View source", "blob/" & (if Revision /= "" then Revision else Branch) & Source);
+         end if;
+         if Branch /= "" then
+            Action ("Edit page", "edit/" & Branch & Source);
+            Action ("View history", "commits/" & Branch & Source);
+         end if;
+         if Revision /= "" then
+            Action ("Permanent source link", "blob/" & Revision & Source);
+         end if;
+         Action ("Report issue", "issues/new");
+         Put (Output, "</ul></nav>");
+      end Tools;
+
+      procedure Breadcrumbs is
+      begin
+         Put (Output, "<nav aria-label=""Breadcrumbs"" class=""breadcrumbs""><ol>");
+         for Node of Position.Trail loop
+            if Node = Current then
+               Put (Output, "<li aria-current=""page"">");
+            elsif Node.Form = Chapter then
+               Put (Output, "<li><a href=""");
+               Text (Relative (Page, To_String (Node.Page)));
+               Put (Output, """>");
+            else
+               Put (Output, "<li>");
+            end if;
+            Text (To_String (Node.Label));
+            if Node.Form = Chapter and then Node /= Current then
+               Put (Output, "</a>");
+            end if;
+            Put (Output, "</li>");
+         end loop;
+         Put (Output, "</ol></nav>");
+      end Breadcrumbs;
+
       procedure Outline is
          use type Spans.Kind;
          Closing : Unbounded_String;
+         Levels : array (1 .. 6) of Positive;
+         Depth : Natural := 0;
+
+         procedure Start_Heading (Level : Positive) is
+         begin
+            if Depth = 0 then
+               Put (Output, "<nav aria-label=""On this page"" class=""outline""><ul>");
+            else
+               -- Pop deeper headings, including gaps such as h2 to h5.
+               while Depth > 0 and then Levels (Depth) >= Level loop
+                  Put (Output, "</li>");
+                  Depth := Depth - 1;
+                  if Depth > 0 and then Levels (Depth) >= Level then
+                     Put (Output, "</ul>");
+                  else
+                     Levels (Depth + 1) := Level;
+                     Depth := Depth + 1;
+                     return;
+                  end if;
+               end loop;
+               Put (Output, "<ul>");
+            end if;
+            Depth := Depth + 1;
+            Levels (Depth) := Level;
+         end Start_Heading;
       begin
-         Put (Output, "<nav aria-label=""On this page""><ul>");
+
          for Node of Document loop
             if Node.Form = Spans.Anchor and then Node.Label /= "aside" then
+               Start_Heading (Positive'Value (Slice (Node.Label, 2, 2)));
                Closing := "</" & Node.Label & ">" & LF;
                Put (Output, "<li><a href=""#");
                Text (To_String (Node.Value));
@@ -231,13 +314,18 @@ package body Books is
                   when Spans.Link | Spans.Image => Text (To_String (Node.Label));
                   when others =>
                      if Node.Value = Closing then
-                        Put (Output, "</a></li>");
+                        Put (Output, "</a>");
                         Closing := Null_Unbounded_String;
                      end if;
                end case;
             end if;
          end loop;
-         Put (Output, "</ul></nav>");
+         if Depth > 0 then
+            for I in 1 .. Depth loop
+               Put (Output, "</li></ul>");
+            end loop;
+            Put (Output, "</nav>");
+         end if;
       end Outline;
    begin
       Settings.Validate (Target);
@@ -251,10 +339,12 @@ package body Books is
             when Templates.Header => Header;
             when Templates.Navigation => Navigation;
             when Templates.Article => Article;
+            when Templates.Breadcrumbs => Breadcrumbs;
             when Templates.Outline => Outline;
+            when Templates.Tools => Tools;
             when Templates.Footer =>
                Put (Output, "<footer>");
-               Text (To_String (Config.Title));
+               Text (To_String (if Config.Footer = "" then Config.Title else Config.Footer));
                Put (Output, "</footer>");
          end case;
       end loop;
@@ -264,7 +354,7 @@ package body Books is
    function Layout_For (Config : Settings.Config) return Templates.Lists.Vector is
    begin
       Publication.Theme_Files (To_String (Config.Theme_Dir), To_String (Config.Source));
-      return Templates.Load (To_String (Config.Theme_Dir));
+      return Templates.Load (To_String (Config.Theme_Dir), Config.Layout = "wiki", Config.Footer /= "");
    end Layout_For;
 
    procedure Build is

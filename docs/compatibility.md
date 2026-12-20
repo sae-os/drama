@@ -8,7 +8,11 @@ The configuration reader accepts a subset of TOML, with one setting per line.
 | `[book] title` | My Book | Escaped in the HTML title |
 | `[book] src` | src | Relative chapter directory |
 | `[build] build-dir` | book | Relative output directory |
-| Other keys | Ignored | Single-line assignments only |
+| `[reader] layout` | book | Use `wiki` for collapsible navigation |
+| `[reader]` link and footer settings | Absent | Optional header link and footer text |
+| `[repository]` | Absent | Optional GitHub actions for Markdown sources |
+| `[theme] directory` | Absent | Local theme overrides |
+| Other keys | Ignored outside reader, repository and theme sections | Single-line assignments only |
 
 Use single or double quoted strings without escapes. Invalid supported values
 and duplicate keys report the configuration line. Directory paths must be
@@ -81,7 +85,7 @@ assets under `_drama/`. Reserve that directory for the reader. Chapters,
 navigation and the system light or dark theme work without JavaScript.
 When enabled, scripts add chapter search and basic keyword, number and
 string highlighting. Search matches literal substrings, including code.
-Run `sh tests/reader.sh` after building with Chromium on PATH to exercise
+Run `sh tests/reader.sh` after building with Chromium on PATH. With chromedriver installed it also checks fragment history. The browser fixtures exercise
 offline search, keyboard focus, highlighting and script-free navigation.
 
 ## Live preview

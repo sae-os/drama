@@ -136,6 +136,14 @@ with tempfile.TemporaryDirectory() as tmp:
             config.write_text(base)
             reload()
             assert request(url)[0] == 404
+            config.write_text(base + '[reader]\nlayout="wiki"\n')
+            reload()
+            assert b"wiki-layout" in request("/")[2]
+            config.write_text(base + '[reader]\nlayout="broken"\n')
+            quiet()
+            assert b"wiki-layout" in request("/")[2]
+            config.write_text(base)
+            reload()
             css.write_text("/* 3 */")
             quiet()
     finally:

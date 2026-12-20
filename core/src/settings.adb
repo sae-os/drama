@@ -1,3 +1,4 @@
+with Web_Links;
 with Ada.Text_IO; use Ada.Text_IO;
 with Ada.Strings.Fixed;
 with Ada.Strings.Maps;
@@ -38,6 +39,8 @@ package body Settings is
       Result : Config;
       Section : Unbounded_String;
       Number : Natural := 0;
+      Layout_Set, Label_Set, Link_Set, Footer_Set : Boolean := False;
+      URL_Set, Branch_Set, Prefix_Set, Revision_Set : Boolean := False;
       Theme_Set, Title_Set, Source_Set, Output_Set : Boolean := False;
 
       procedure Fail (Reason : String) is
@@ -100,6 +103,55 @@ package body Settings is
                Assign (Result.Source, Source_Set);
             elsif Section = "build" and Key = "build-dir" then
                Assign (Result.Output, Output_Set);
+            elsif Section = "reader" then
+               if Key = "layout" then
+                  Assign (Result.Layout, Layout_Set);
+                  if Result.Layout /= "book" and Result.Layout /= "wiki" then
+                     Fail ("layout must be book or wiki");
+                  end if;
+               elsif Key = "header-link-label" then
+                  Assign (Result.Header_Label, Label_Set);
+                  if Trim (To_String (Result.Header_Label)) = "" then
+                     Fail ("empty header label");
+                  end if;
+               elsif Key = "header-link-url" then
+                  Assign (Result.Header_URL, Link_Set);
+                  if not Web_Links.Valid_URL (To_String (Result.Header_URL)) then
+                     Fail ("invalid HTTPS header link");
+                  end if;
+               elsif Key = "footer" then
+                  Assign (Result.Footer, Footer_Set);
+               else
+                  Fail ("unknown reader setting: " & Key);
+               end if;
+            elsif Section = "repository" then
+               if Key = "url" then
+                  Assign (Result.Repository, URL_Set);
+                  if not Web_Links.Valid_URL (To_String (Result.Repository), GitHub => True) then
+                     Fail ("expected https://github.com/owner/repository");
+                  end if;
+               elsif Key = "branch" then
+                  Assign (Result.Branch, Branch_Set);
+                  if not Web_Links.Valid_Path (To_String (Result.Branch))
+                    or else Index (Result.Branch, " ") /= 0
+                  then
+                     Fail ("invalid branch");
+                  end if;
+               elsif Key = "prefix" then
+                  Assign (Result.Prefix, Prefix_Set);
+                  if not Web_Links.Valid_Path (To_String (Result.Prefix)) then
+                     Fail ("invalid repository prefix");
+                  end if;
+               elsif Key = "revision" then
+                  Assign (Result.Revision, Revision_Set);
+                  if Length (Result.Revision) /= 40 or else
+                    (for some C of To_String (Result.Revision) => C not in '0' .. '9' | 'a' .. 'f' | 'A' .. 'F')
+                  then
+                     Fail ("expected full commit revision");
+                  end if;
+               else
+                  Fail ("unknown repository setting: " & Key);
+               end if;
             elsif Section = "theme" then
                if Key /= "directory" then
                   Fail ("unknown theme setting: " & Key);
@@ -119,6 +171,12 @@ package body Settings is
          Parse (Trim (Get_Line (File)));
       end loop;
       Close (File);
+      if Label_Set /= Link_Set then
+         Fail ("header-link-label and header-link-url must be set together");
+      end if;
+      if (Branch_Set or Revision_Set or Prefix_Set) and not URL_Set then
+         Fail ("missing repository url");
+      end if;
       declare
          Src : constant String := To_String (Result.Source);
          Outdir : constant String := To_String (Result.Output);

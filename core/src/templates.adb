@@ -6,14 +6,22 @@ with Ada.Text_IO; use Ada.Text_IO;
 
 package body Templates is
    LF : constant Character := ASCII.LF;
-   Default_Page : constant String :=
+   Head : constant String :=
      "<!doctype html>" & LF & "<html><head><meta charset=""utf-8"">" & LF
      & "<meta name=""viewport"" content=""width=device-width, initial-scale=1"">" & LF
-     & "<title>{{title}}</title>" & LF & "{{assets}}</head><body>" & LF
-     & "{{header}}<div class=""layout"">" & LF & "{{navigation}}{{article}}</div>" & LF
-     & "</body></html>" & LF;
+     & "<title>{{title}}</title>" & LF & "{{assets}}</head>";
 
-   function Load (Directory : String) return Lists.Vector is
+   Book_Body : constant String :=
+     "<body>{{header}}<div class=""layout"">{{navigation}}{{article}}</div>";
+
+   Wiki_Body : constant String :=
+     "<body class=""wiki"">{{header}}<div class=""wiki-layout"">"
+     & "<details open class=""chapters-rail""><summary>Chapters</summary>{{navigation}}</details>"
+     & "<div class=""reading"">{{breadcrumbs}}{{article}}</div>"
+     & "<details open class=""page-rail""><summary>On this page</summary>{{outline}}{{tools}}</details>"
+     & "</div>";
+
+   function Load (Directory : String; Wiki, Show_Footer : Boolean) return Lists.Vector is
       Path : constant String := Directory & "/page.html";
       Result : Lists.Vector;
       Seen : array (Slot) of Boolean := (others => False);
@@ -64,7 +72,8 @@ package body Templates is
       end Parse;
    begin
       if Directory = "" or else not Ada.Directories.Exists (Path) then
-         Parse (Default_Page);
+         Parse (Head & (if Wiki then Wiki_Body else Book_Body)
+                & (if Show_Footer then "{{footer}}" else "") & LF & "</body></html>" & LF);
       else
          Open (File, In_File, Path);
          while not End_Of_File (File) loop

@@ -10,6 +10,12 @@ package Chapters is
    end record;
    package Lists is new Ada.Containers.Vectors (Positive, Item);
 
+   type Location is record
+      Trail : Lists.Vector;
+      Previous, Following : Unbounded_String;
+   end record;
+   function Locate (Contents : Lists.Vector; Current : Item) return Location;
+
    function Read
      (Root : String;
       Missing : access procedure (Line : Positive; Path : String) := null)

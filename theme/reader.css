@@ -20,22 +20,22 @@
 * { box-sizing: border-box }
 body { margin: auto; max-width: 76rem; padding: 0 4vw 5rem }
 header { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; padding: 1.2rem 0; border-bottom: 1px solid var(--line) }
-header > a { font: bold 1.4rem Georgia,serif; text-decoration: none; overflow-wrap: anywhere }
-header > a::before { content: ""; display: inline-block; width: .55em; height: .85em; border: solid var(--accent); border-width: 0 .2em; transform: skew(-14deg); margin-right: .6em }
+header > .home { font: bold 1.4rem Georgia,serif; text-decoration: none; overflow-wrap: anywhere }
+header > .home::before { content: ""; display: inline-block; width: .55em; height: .85em; border: solid var(--accent); border-width: 0 .2em; transform: skew(-14deg); margin-right: .6em }
 a { color: var(--accent); text-underline-offset: .18em }
 :focus-visible { outline: 3px solid var(--warm); outline-offset: 3px }
 .skip { position: absolute; left: -100vw; background: var(--paper); padding: .5em; z-index: 3 }
 .skip:focus { left: 1rem }
 .layout { display: grid; grid-template-columns: 15rem minmax(0,1fr); gap: 6%; align-items: start }
-nav { font-size: .88rem; position: sticky; top: 0; max-height: 96vh; overflow: auto; padding: 2.6rem .45rem; overflow-wrap: anywhere }
-nav ul { list-style: none; padding: 0; margin: 0 0 1.5rem }
-nav ul ul { margin: 0 0 0 .6rem; padding-left: .6rem; border-left: 1px solid var(--line) }
-nav li > *:not(ul) { display: block; padding: .36rem .65rem; text-decoration: none }
-nav strong { letter-spacing: .08em; text-transform: uppercase; font-size: .78rem }
-nav span { color: var(--muted) }
-nav a:hover, nav [aria-current], #results a:hover { background: var(--wash) }
-nav [aria-current] { box-shadow: inset 3px 0 var(--accent); font-weight: 650 }
-nav > a { margin: 0 .8rem 0 .6rem }
+:is(.chapters, .outline, .tools) { font-size: .88rem; position: sticky; top: 0; max-height: 96vh; overflow: auto; padding: 2.6rem .45rem; overflow-wrap: anywhere }
+:is(.chapters, .outline, .tools) ul { list-style: none; padding: 0; margin: 0 0 1.5rem }
+:is(.chapters, .outline, .tools) ul ul { margin: 0 0 0 .6rem; padding-left: .6rem; border-left: 1px solid var(--line) }
+:is(.chapters, .outline, .tools) li > *:not(ul) { display: block; padding: .36rem .65rem; text-decoration: none }
+:is(.chapters, .outline, .tools) strong { letter-spacing: .08em; text-transform: uppercase; font-size: .78rem }
+:is(.chapters, .outline, .tools) span { color: var(--muted) }
+:is(.chapters, .outline, .tools) a:hover, .chapters [aria-current], #results a:hover { background: var(--wash) }
+:is(.chapters, .outline, .tools) [aria-current] { box-shadow: inset 3px 0 var(--accent); font-weight: 650 }
+:is(.chapters, .outline, .tools) > a { margin: 0 .8rem 0 .6rem }
 main { width: 100%; max-width: 44rem; padding-top: 2.7rem; overflow-wrap: anywhere }
 h1,h2,h3 { font-family: Georgia,serif; letter-spacing: -.025em; line-height: 1.17; margin: 1.7em 0 .55em }
 h1 { font-size: clamp(2rem,5vw,3rem) }
@@ -68,7 +68,7 @@ input\[type=search\] { width: 100%; padding: .55em 1em; font: inherit; color: in
 #results > * { display: block; padding: .6em }
 @media (max-width: 46rem) {
   .layout { display: block }
-  nav { position: static; max-height: 32vh; padding: 1rem .4rem; border-bottom: 1px solid var(--line) }
+  .chapters { position: static; max-height: 32vh; padding: 1rem .4rem; border-bottom: 1px solid var(--line) }
   main { padding-top: 1.5rem }
   #search { width: 100% }
 }
@@ -79,3 +79,43 @@ summary { cursor: pointer; color: var(--accent) }
 kbd, mark { border-radius: .2rem; padding: 0 .22rem }
 kbd { background: var(--wash); border: 1px solid var(--line) }
 .math.display, .katex-display, iframe { max-width: 100%; overflow: auto }
+
+.breadcrumbs ol { display: flex; flex-wrap: wrap; list-style: none; padding: 0; gap: .4em; font-size: .9rem }
+.breadcrumbs li + li::before { content: "\203a"; margin-right: .4em; color: var(--muted) }
+body.wiki { max-width: 108rem; padding-inline: 3vw }
+.wiki-layout {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "chapters reading tools";
+  align-items: start;
+  gap: 1.5rem;
+  padding-block: 1.5rem;
+}
+.wiki-layout > details {
+  position: sticky; top: .5rem; max-height: 95vh; overflow: auto;
+  padding: .75rem; background: var(--wash); overflow-wrap: anywhere;
+}
+.wiki-layout > details[open] { width: clamp(13rem, 18vw, 19rem) }
+.chapters-rail { grid-area: chapters }
+.page-rail { grid-area: tools }
+.page-rail:not(:has(nav)) { display: none }
+.wiki-layout > details nav { position: static; max-height: none; padding: .6rem 0 0 }
+.wiki-layout .reading { grid-area: reading; min-width: 0; overflow-wrap: anywhere }
+.wiki-layout main { max-width: 75ch; padding-top: 1rem }
+.wiki footer { border-top: 1px solid var(--line); padding-block: 1rem; color: var(--muted) }
+.header-link, footer { overflow-wrap: anywhere }
+@media (max-width: 72rem) {
+  .wiki-layout { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "chapters tools" "chapters reading" }
+  .wiki-layout > .page-rail { position: static; width: 100%; max-height: none }
+}
+@media (max-width: 46rem) {
+  .wiki-layout { display: flex; flex-direction: column; gap: .75rem }
+  .wiki-layout > details, .wiki-layout > details[open], .wiki-layout > .reading { width: 100%; position: static }
+  .wiki-layout > .page-rail { order: -1 }
+  .wiki-layout > .chapters-rail { order: -2 }
+}
+@media print {
+  header, .skip, .layout > nav, .wiki-layout > details, .breadcrumbs, .tools, .outline { display: none }
+  .layout, .wiki-layout { display: block }
+  main { max-width: none }
+}

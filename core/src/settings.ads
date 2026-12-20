@@ -3,6 +3,9 @@ with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 package Settings is
    type Config is record
       Theme_Dir : Unbounded_String;
+      Layout : Unbounded_String := To_Unbounded_String ("book");
+      Header_Label, Header_URL, Footer : Unbounded_String;
+      Repository, Branch, Revision, Prefix : Unbounded_String;
       Title  : Unbounded_String := To_Unbounded_String ("My Book");
       Source : Unbounded_String := To_Unbounded_String ("src");
       Output : Unbounded_String := To_Unbounded_String ("book");
