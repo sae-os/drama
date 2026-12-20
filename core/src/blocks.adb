@@ -18,6 +18,9 @@ package body Blocks is
       elsif Name in "py" | "python" then return "Python";
       elsif Name in "js" | "javascript" then return "JavaScript";
       elsif Name in "md" | "markdown" then return "Markdown";
+      elsif Name = "scheme" then return "Scheme";
+      elsif Name = "nix" then return "Nix";
+      elsif Name = "gleam" then return "Gleam";
       elsif Name in "toml" | "json" | "yaml" | "html" | "css" | "c" | "c++" then
          return Ada.Characters.Handling.To_Upper (Token);
       else
