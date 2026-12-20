@@ -37,6 +37,9 @@ with tempfile.TemporaryDirectory() as tmp:
         line = server.stdout.readline().strip()
         assert line.startswith("DRAMA preview http://127.0.0.1:"), line
         port = int(line.rstrip("/").split(":")[-1])
+        busy = subprocess.run([cli, "serve", "--port", str(port)], cwd=root,
+                              capture_output=True, timeout=15)
+        assert busy.returncode != 0 and busy.stderr
         assert b"Welcome to your book" in request("/")[2]
         assert request("/index.html?q=test", "HEAD") == (200, "text/html; charset=utf-8", b"")
         assert request("/space%20name.png") == (200, "image/png", b"\x00\xff")
@@ -103,6 +106,15 @@ with tempfile.TemporaryDirectory() as tmp:
             index = "/_drama/index.js"
             last_good = request(index)[2]
             assert b"update-5" in last_good and b"Welcome to your book" not in last_good
+            chapter.write_bytes(b"# Broken \xff\n")
+            quiet()
+            assert request(index)[2] == last_good
+            assert b"Update 5" in request("/")[2]
+            chapter.write_text("# Repaired\n")
+            reload()
+            assert b"Repaired" in request("/")[2]
+            chapter.write_text("# Update 5\n")
+            reload()
             summary = src / "SUMMARY.md"
             original = summary.read_text()
             summary.write_text(original + "- [Broken](broken.md)\n")

@@ -1,3 +1,4 @@
+with Source_Line;
 with Ada.Strings.Fixed; use Ada.Strings.Fixed;
 with Ada.Text_IO; use Ada.Text_IO;
 with Ada.Containers.Indefinite_Ordered_Sets;
@@ -7,35 +8,32 @@ with Settings;
 package body Chapters is
    package Names is new Ada.Containers.Indefinite_Ordered_Sets (String);
 
-   function Locate (Contents : Lists.Vector; Current : Item) return Location is
-      Result : Location;
-      Found : Boolean := False;
-      Offset : Natural := 0;
+   procedure Advance (Contents : Lists.Vector; Index : Positive; State : in out Location) is
+      Node : Item renames Contents (Index);
+      Offset : constant Natural :=
+        (if not State.Trail.Is_Empty and then State.Trail.First_Element.Form = Part then 1 else 0);
    begin
-      for Node of Contents loop
-         if Found then
-            if Node.Form = Chapter then
-               Result.Following := Node.Page;
+      if not State.Trail.Is_Empty and then State.Trail.Last_Element.Form = Chapter then
+         State.Previous := State.Trail.Last_Element.Page;
+      end if;
+      if Node.Form = Part then
+         State.Trail.Clear;
+      else
+         while State.Trail.Last_Index > Offset + Node.Depth loop
+            State.Trail.Delete_Last;
+         end loop;
+      end if;
+      State.Trail.Append (Node);
+      if Node.Form = Chapter then
+         State.Following := Null_Unbounded_String;
+         for I in Index + 1 .. Contents.Last_Index loop
+            if Contents (I).Form = Chapter then
+               State.Following := Contents (I).Page;
                exit;
             end if;
-         elsif Node.Form = Part then
-            Result.Trail.Clear;
-            Result.Trail.Append (Node);
-            Offset := 1;
-         else
-            -- Summary depth determines ancestry independently of file names.
-            while Result.Trail.Last_Index > Offset + Node.Depth loop
-               Result.Trail.Delete_Last;
-            end loop;
-            Result.Trail.Append (Node);
-            Found := Node = Current;
-            if not Found and Node.Form = Chapter then
-               Result.Previous := Node.Page;
-            end if;
-         end if;
-      end loop;
-      return Result;
-   end Locate;
+         end loop;
+      end if;
+   end Advance;
 
    function Page_Name (Source : String) return String is
       Slash : constant Natural := Index (Source, "/", Ada.Strings.Backward);
@@ -184,7 +182,7 @@ package body Chapters is
       Open (File, In_File, Root & "/SUMMARY.md");
       while not End_Of_File (File) loop
          Number := Number + 1;
-         Parse (Get_Line (File));
+         Parse (Source_Line (File));
       end loop;
       Close (File);
       if Outputs.Is_Empty then

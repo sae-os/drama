@@ -1,3 +1,4 @@
+with Source_Line;
 with Ada.Strings.Fixed; use Ada.Strings.Fixed;
 with Ada.Text_IO; use Ada.Text_IO;
 with Chapters;
@@ -67,7 +68,7 @@ package body Includes is
          Open (File, In_File, Path);
          while Current < Last and then not End_Of_File (File) loop
             declare
-               Text : constant String := Get_Line (File);
+               Text : constant String := Source_Line (File);
             begin
                Current := Current + 1;
                if Current >= First then
@@ -89,11 +90,11 @@ package body Includes is
          if End_Of_File (Input) then
             return;
          end if;
-         if Settings.Trim (Get_Line (Input)) = "---" then
+         if Settings.Trim (Source_Line (Input)) = "---" then
             Number := 1;
             while not End_Of_File (Input) loop
                declare
-                  Line : constant String := Settings.Trim (Get_Line (Input));
+                  Line : constant String := Settings.Trim (Source_Line (Input));
                begin
                   Number := Number + 1;
                   if Line in "---" | "..." then
@@ -116,7 +117,7 @@ package body Includes is
       while not End_Of_File (Input) loop
          Number := Number + 1;
          declare
-            Raw : constant String := Get_Line (Input);
+            Raw : constant String := Source_Line (Input);
             Line : constant String := Settings.Trim (Raw);
          begin
             if Index (Line, Prefix) = 1 and then Line (Line'Last - 1 .. Line'Last) = "}}" then

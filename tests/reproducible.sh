@@ -5,9 +5,11 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export LC_ALL=C
 for run in first second; do
+    if [ "$run" = first ]; then export TZ=UTC0; else export TZ=JST-9; fi
     mkdir "$tmp/$run"
     cp -R manual/book.toml manual/src "$tmp/$run/"
     chmod -R u+w "$tmp/$run/src"
+    if [ "$run" = second ]; then touch -t 200101010000 "$tmp/$run/src/"*.md; fi
     (
         cd "$tmp/$run"
         "$cli" check

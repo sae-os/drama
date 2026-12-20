@@ -39,6 +39,8 @@ test: build
 	sh tests/themes.sh
 	python3 tests/navigation.py
 	python3 tests/technical.py
+	python3 tests/publication.py
+	python3 tests/encoding.py
 	python3 tests/preferences.py
 	python3 tests/search.py
 	node tests/search.js
@@ -91,3 +93,21 @@ check: test-fuzz compatibility
 .PHONY: bench-search
 bench-search: build
 	python3 tests/search_bench.py
+
+.PHONY: stress
+SEED ?= 60219
+CASES ?= 10000
+stress: build
+	python3 -B tests/fuzz.py --seed $(SEED) --cases $(CASES)
+
+.PHONY: bench
+BENCH_BINARY ?= core/bin/drama
+BENCH_SIZES ?= 100 1000 10000
+BENCH_RUNS ?= 3
+bench: preview
+	python3 tests/search_bench.py "$(BENCH_BINARY)" --sizes $(BENCH_SIZES) --runs $(BENCH_RUNS) --preview
+
+.PHONY: test-browsers
+test-browsers: build
+	sh tests/reader.sh
+	python3 tests/reader_matrix.py

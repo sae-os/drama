@@ -212,3 +212,22 @@ A simple language label or explicit caption adds a figure and figcaption
 around the existing preformatted block. This changes the Ruby and C
 examples in CommonMark (142 and 161) and GFM (112 and 131). The code
 remains unchanged. See [Technical guides](../manual/src/technical.md).
+
+## Input and publication failures
+
+Write book.toml, SUMMARY.md, chapter text, included text and page templates
+as UTF-8. Invalid sequences report the file and line. Binary assets are
+copied without decoding.
+
+On Linux a rebuild exchanges complete sibling directories with renameat2.
+The destination filesystem must support atomic exchange. An unsupported
+operation fails before replacing the old site. Keep the output directory
+and its subdirectories writable. Do not modify output during publication.
+The operation provides atomic visibility, without a power-loss durability
+guarantee.
+
+An interruption can leave a sibling named after the output with a
+`.drama-tmp` suffix. Stop other builders and inspect both trees first.
+The sibling may contain unfinished work or a previous publication. Move
+it to a separate unused location for inspection before rebuilding. DRAMA
+will not automatically adopt an existing staging directory.

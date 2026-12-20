@@ -14,7 +14,8 @@ package Chapters is
       Trail : Lists.Vector;
       Previous, Following : Unbounded_String;
    end record;
-   function Locate (Contents : Lists.Vector; Current : Item) return Location;
+   --  Visit each summary item in order, including parts and drafts.
+   procedure Advance (Contents : Lists.Vector; Index : Positive; State : in out Location);
 
    function Read
      (Root : String;

@@ -1,3 +1,4 @@
+with Interfaces.C;
 with Ada.Containers.Indefinite_Ordered_Sets;
 with Ada.Directories; use Ada.Directories;
 with Ada.Text_IO; use Ada.Text_IO;
@@ -70,13 +71,25 @@ package body Publication is
       end loop;
    end Theme_Files;
 
-   procedure Clean (Output : String) is
+   procedure Inspect_Output (Output : String; Remove : Boolean) is
+      use Interfaces.C;
+      function Access_Mode (Path : char_array; Mode : int) return int
+        with Import, Convention => C, External_Name => "access";
+
+      procedure Require_Writable (Directory : String) is
+      begin
+         --  Deleting entries requires write and search access on their parent.
+         if Access_Mode (To_C (Directory), 3) /= 0 then
+            raise Ada.Text_IO.Use_Error with "cannot clean directory: " & Directory;
+         end if;
+      end Require_Writable;
+
       File : File_Type;
       use type Names.Set;
       Expected : Names.Set;
    begin
       Settings.Validate (Output);
-      if not Exists (Output) then
+      if not Ada.Directories.Exists (Output) then
          return;
       end if;
       declare
@@ -96,6 +109,15 @@ package body Publication is
                raise Ada.Text_IO.Use_Error with "output file list changed: " & Output;
             end if;
          end if;
+         Require_Writable (Output);
+         for Path of Actual loop
+            if Path (Path'Last) = '/' then
+               Require_Writable (Output & "/" & Path);
+            end if;
+         end loop;
+         if not Remove then
+            return;
+         end if;
          -- Only remove paths found during inspection, never follow a new subtree.
          for Path of reverse Actual loop
             Settings.Validate (Output & "/" &
@@ -108,7 +130,41 @@ package body Publication is
          end loop;
       end;
       Delete_Directory (Output);
+   end Inspect_Output;
+
+   procedure Clean (Output : String) is
+   begin
+      Inspect_Output (Output, Remove => True);
    end Clean;
+
+   --  Linux renameat2 publishes a complete sibling without a gap. Never
+   --  replace a destination that appeared after the initial inspection.
+   procedure Install (Staging, Output : String) is
+      use Interfaces.C;
+      function Rename_At (From_Dir : int; From_Path : char_array;
+                          To_Dir : int; To_Path : char_array; Flags : unsigned) return int
+        with Import, Convention => C, External_Name => "renameat2";
+      Current_Dir : constant int := -100;
+      No_Replace : constant unsigned := 1;
+      Exchange : constant unsigned := 2;
+      Existing : constant Boolean := Ada.Directories.Exists (Output);
+   begin
+      Inspect_Output (Output, Remove => False);
+      if Rename_At (Current_Dir, To_C (Staging), Current_Dir, To_C (Output),
+                    (if Existing then Exchange else No_Replace)) /= 0 then
+         raise Ada.Text_IO.Use_Error with "cannot atomically publish: " & Output;
+      end if;
+      if Existing then
+         --  The previous site now occupies Staging. Revalidate ownership
+         --  before cleanup and preserve unexpected entries for inspection.
+         begin
+            Clean (Staging);
+         exception
+            when others =>
+               Put_Line (Standard_Error, "drama: inspect previous output: " & Staging);
+         end;
+      end if;
+   end Install;
 
    procedure Publish (Source, Staging, Output : String) is
       File : File_Type;
@@ -137,7 +193,6 @@ package body Publication is
          end loop;
          Close (File);
       end;
-      Clean (Output);
-      Rename (Staging, Output);
+      Install (Staging, Output);
    end Publish;
 end Publication;
