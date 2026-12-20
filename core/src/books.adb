@@ -208,13 +208,61 @@ package body Books is
          Put (Output, "</main>");
       end Article;
 
+      procedure Breadcrumbs is
+      begin
+         Put (Output, "<nav aria-label=""Breadcrumbs"" class=""breadcrumbs""><ol>");
+         for Node of Position.Trail loop
+            if Node = Current then
+               Put (Output, "<li aria-current=""page"">");
+            elsif Node.Form = Chapter then
+               Put (Output, "<li><a href=""");
+               Text (Relative (Page, To_String (Node.Page)));
+               Put (Output, """>");
+            else
+               Put (Output, "<li>");
+            end if;
+            Text (To_String (Node.Label));
+            if Node.Form = Chapter and then Node /= Current then
+               Put (Output, "</a>");
+            end if;
+            Put (Output, "</li>");
+         end loop;
+         Put (Output, "</ol></nav>");
+      end Breadcrumbs;
+
       procedure Outline is
          use type Spans.Kind;
          Closing : Unbounded_String;
+         Levels : array (1 .. 6) of Positive;
+         Depth : Natural := 0;
+
+         procedure Start_Heading (Level : Positive) is
+         begin
+            if Depth = 0 then
+               Put (Output, "<nav aria-label=""On this page"" class=""outline""><ul>");
+            else
+               -- Pop deeper headings, including gaps such as h2 to h5.
+               while Depth > 0 and then Levels (Depth) >= Level loop
+                  Put (Output, "</li>");
+                  Depth := Depth - 1;
+                  if Depth > 0 and then Levels (Depth) >= Level then
+                     Put (Output, "</ul>");
+                  else
+                     Levels (Depth + 1) := Level;
+                     Depth := Depth + 1;
+                     return;
+                  end if;
+               end loop;
+               Put (Output, "<ul>");
+            end if;
+            Depth := Depth + 1;
+            Levels (Depth) := Level;
+         end Start_Heading;
       begin
-         Put (Output, "<nav aria-label=""On this page""><ul>");
+
          for Node of Document loop
             if Node.Form = Spans.Anchor and then Node.Label /= "aside" then
+               Start_Heading (Positive'Value (Slice (Node.Label, 2, 2)));
                Closing := "</" & Node.Label & ">" & LF;
                Put (Output, "<li><a href=""#");
                Text (To_String (Node.Value));
@@ -225,13 +273,18 @@ package body Books is
                   when Spans.Link | Spans.Image => Text (To_String (Node.Label));
                   when others =>
                      if Node.Value = Closing then
-                        Put (Output, "</a></li>");
+                        Put (Output, "</a>");
                         Closing := Null_Unbounded_String;
                      end if;
                end case;
             end if;
          end loop;
-         Put (Output, "</ul></nav>");
+         if Depth > 0 then
+            for I in 1 .. Depth loop
+               Put (Output, "</li></ul>");
+            end loop;
+            Put (Output, "</nav>");
+         end if;
       end Outline;
    begin
       Settings.Validate (Target);
@@ -245,6 +298,7 @@ package body Books is
             when Templates.Header => Header;
             when Templates.Navigation => Navigation;
             when Templates.Article => Article;
+            when Templates.Breadcrumbs => Breadcrumbs;
             when Templates.Outline => Outline;
             when Templates.Footer =>
                Put (Output, "<footer>");
