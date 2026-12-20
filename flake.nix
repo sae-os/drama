@@ -104,6 +104,7 @@
             export HOME="$TMPDIR"
             cd ${./.}
             DRAMA_CLI=${packages.core}/bin/drama sh tests/reproducible.sh
+            DRAMA_CLI=${packages.core}/bin/drama sh tests/themes.sh
             DRAMA_CLI=${packages.preview}/bin/drama python3 tests/preview.py
             touch "$out"
           '';

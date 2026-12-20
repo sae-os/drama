@@ -41,6 +41,8 @@ Use the left and right arrow keys to change chapters. Press `/` to search
 across the book, Enter to open the first match and Escape to clear it.
 Reading and chapter links work with JavaScript disabled.
 
+See [local themes](manual/src/themes.md) for custom CSS, branding and HTML templates.
+
 ## Code examples
 
 Mark a shell fence with `sh,test`. Use `drama test` to list examples.
@@ -55,7 +57,7 @@ book directory, run `drama serve` to build and open a listener on
 for a specific port. Stop the preview with Ctrl+C. Only the generated
 directory is served. Hidden paths and symlinks are rejected.
 
-After startup, the server watches `book.toml` and the source tree. It groups
+After startup, the server watches `book.toml` and the source tree and any configured theme directory. It groups
 rapid saves, runs one build at a time and reloads connected browsers after
 a successful build. If a chapter fails, fix it and save again. The server
 keeps running. The WebSocket client is added only to preview responses.

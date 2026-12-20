@@ -1,3 +1,4 @@
+with Templates;
 with Reader;
 with Spans;
 with Documents;
@@ -50,12 +51,16 @@ package body Books is
 
    procedure Render_Page
      (Config : Settings.Config; Contents : Lists.Vector; Current : Item;
-      Page : String; Document : Spans.Lists.Vector)
+      Layout : Templates.Lists.Vector; Page : String; Document : Spans.Lists.Vector)
    is
       use Ada.Text_IO;
       Target : constant String := To_String (Config.Output) & "/" & Page;
       Output : File_Type;
       Prefix : constant String := Relative (Page, "_drama/");
+
+      function Has (Name : String) return Boolean is
+        (Config.Theme_Dir /= "" and then
+         Ada.Directories.Exists (To_String (Config.Theme_Dir) & "/" & Name));
 
       procedure Text (Value : String) is
       begin
@@ -158,50 +163,113 @@ package body Books is
             Put (Output, "</a>");
          end if;
       end Reference;
+
+      procedure Assets is
+      begin
+         Put_Line (Output, "<link rel=""stylesheet"" href=""" & Prefix & "reader.css"">");
+         Put_Line (Output, "<script defer src=""" & Prefix & "index.js""></script>");
+         if Has ("theme.css") then
+            Put_Line (Output, "<link rel=""stylesheet"" href=""" & Prefix & "theme/theme.css"">");
+         end if;
+         if Has ("favicon.svg") then
+            Put_Line (Output, "<link rel=""icon"" href=""" & Prefix & "theme/favicon.svg"">");
+         end if;
+         Put (Output, "<script defer src=""" & Prefix & "reader.js""></script>");
+         if Has ("theme.js") then
+            Put (Output, "<script defer src=""" & Prefix & "theme/theme.js""></script>");
+         end if;
+      end Assets;
+
+      procedure Header is
+      begin
+         Put_Line (Output, "<a class=""skip"" href=""#drama-main"">Skip to content</a>");
+         Put (Output, "<header><a href=""" & Relative (Page, "index.html") & """>");
+         if Has ("logo.svg") then
+            Put (Output, "<img alt="""" src=""" & Prefix & "theme/logo.svg"">");
+         end if;
+         Text (To_String (Config.Title));
+         Put_Line (Output, "</a><div id=""search"" role=""search"" hidden>"
+                   & "<input type=""search"" aria-label=""Search chapters"" placeholder=""Search chapters  /"">"
+                   & "<div id=""results"" aria-live=""polite""></div></div></header>");
+      end Header;
+
+      procedure Article is
+      begin
+         Put_Line (Output, "<main id=""drama-main"" tabindex=""-1"">");
+         for Node of Document loop
+            declare
+               S : constant String := To_String (Node.Value);
+            begin
+               case Node.Form is
+                  when Spans.Markup => Put (Output, S);
+                  when Spans.Literal => Text (S);
+                  when Spans.Link | Spans.Image => Reference (Node);
+                  when Spans.Anchor =>
+                     Put (Output, "<" & To_String (Node.Label) & " id=""");
+                     Text (S);
+                     Put (Output, """>");
+               end case;
+            end;
+         end loop;
+         Put (Output, "</main>");
+      end Article;
+
+      procedure Outline is
+         use type Spans.Kind;
+         Closing : Unbounded_String;
+      begin
+         Put (Output, "<nav aria-label=""On this page""><ul>");
+         for Node of Document loop
+            if Node.Form = Spans.Anchor and then Node.Label /= "aside" then
+               Closing := "</" & Node.Label & ">" & LF;
+               Put (Output, "<li><a href=""#");
+               Text (To_String (Node.Value));
+               Put (Output, """>");
+            elsif Closing /= "" then
+               case Node.Form is
+                  when Spans.Literal => Text (To_String (Node.Value));
+                  when Spans.Link | Spans.Image => Text (To_String (Node.Label));
+                  when others =>
+                     if Node.Value = Closing then
+                        Put (Output, "</a></li>");
+                        Closing := Null_Unbounded_String;
+                     end if;
+               end case;
+            end if;
+         end loop;
+         Put (Output, "</ul></nav>");
+      end Outline;
    begin
       Settings.Validate (Target);
       Ada.Directories.Create_Path (Ada.Directories.Containing_Directory (Target));
       Create (Output, Out_File, Target);
-      Put_Line (Output, "<!doctype html>");
-      Put_Line (Output, "<html><head><meta charset=""utf-8"">");
-      Put_Line (Output, "<meta name=""viewport"" content=""width=device-width, initial-scale=1"">");
-      Put (Output, "<link rel=""stylesheet"" href=""" & Prefix & "reader.css"">"
-                & "<title>");
-      Text (To_String (Config.Title));
-      Put_Line (Output, "</title>");
-      Put_Line (Output, "<script defer src=""" & Prefix & "index.js""></script>");
-      Put_Line (Output, "<script defer src=""" & Prefix & "reader.js""></script></head><body>");
-      Put_Line (Output, "<a class=""skip"" href=""#drama-main"">Skip to content</a>");
-      Put (Output, "<header><a href=""" & Relative (Page, "index.html") & """>");
-      Text (To_String (Config.Title));
-      Put_Line (Output, "</a><div id=""search"" role=""search"" hidden>"
-                & "<input type=""search"" aria-label=""Search chapters"" placeholder=""Search chapters  /"">"
-                & "<div id=""results"" aria-live=""polite""></div></div></header>");
-      Put_Line (Output, "<div class=""layout"">");
-      Navigation;
-      Put_Line (Output, "<main id=""drama-main"" tabindex=""-1"">");
-      for Node of Document loop
-         declare
-            S : constant String := To_String (Node.Value);
-         begin
-            case Node.Form is
-               when Spans.Markup => Put (Output, S);
-               when Spans.Literal => Text (S);
-               when Spans.Link | Spans.Image => Reference (Node);
-               when Spans.Anchor =>
-                  Put (Output, "<" & To_String (Node.Label) & " id=""");
-                  Text (S);
-                  Put (Output, """>");
-            end case;
-         end;
+      for Part of Layout loop
+         case Part.Kind is
+            when Templates.Literal => Put (Output, To_String (Part.Text));
+            when Templates.Title => Text (To_String (Config.Title));
+            when Templates.Assets => Assets;
+            when Templates.Header => Header;
+            when Templates.Navigation => Navigation;
+            when Templates.Article => Article;
+            when Templates.Outline => Outline;
+            when Templates.Footer =>
+               Put (Output, "<footer>");
+               Text (To_String (Config.Title));
+               Put (Output, "</footer>");
+         end case;
       end loop;
-      Put_Line (Output, "</main></div>");
-      Put_Line (Output, "</body></html>");
       Close (Output);
    end Render_Page;
 
+   function Layout_For (Config : Settings.Config) return Templates.Lists.Vector is
+   begin
+      Publication.Theme_Files (To_String (Config.Theme_Dir), To_String (Config.Source));
+      return Templates.Load (To_String (Config.Theme_Dir));
+   end Layout_For;
+
    procedure Build is
       Config : constant Settings.Config := Settings.Load;
+      Layout : constant Templates.Lists.Vector := Layout_For (Config);
       Contents : constant Lists.Vector := Read (To_String (Config.Source));
       Book : constant Documents.Pages.Map := Documents.Load (To_String (Config.Source), Contents);
       First : Boolean := True;
@@ -220,14 +288,15 @@ package body Books is
                   Doc : Spans.Lists.Vector renames Book (To_String (Current.Page));
                begin
                   if First and Current.Page /= "index.html" then
-                     Render_Page (Temporary, Contents, Current, "index.html", Doc);
+                     Render_Page (Temporary, Contents, Current, Layout, "index.html", Doc);
                   end if;
                   First := False;
-                  Render_Page (Temporary, Contents, Current, To_String (Current.Page), Doc);
+                  Render_Page (Temporary, Contents, Current, Layout, To_String (Current.Page), Doc);
                end;
             end if;
          end loop;
          Reader.Write (Staging, Contents, Book);
+         Publication.Theme_Files (To_String (Config.Theme_Dir), To_String (Config.Source), Staging);
          Publication.Publish (To_String (Config.Source), Staging, Root);
       exception
          when others =>
@@ -238,6 +307,7 @@ package body Books is
 
    procedure Check is
       Config : constant Settings.Config := Settings.Load;
+      Layout : constant Templates.Lists.Vector := Layout_For (Config);
    begin
       Documents.Check (To_String (Config.Source));
    end Check;

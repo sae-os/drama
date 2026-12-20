@@ -35,7 +35,8 @@ begin
          Args : aliased chars_ptr_array :=
            (New_String (Helper), New_String (To_String (Config.Output)),
             New_String (Settings.Trim (Port'Image)), New_String (Path.all),
-            New_String (To_String (Config.Source)), Null_Ptr);
+            New_String (To_String (Config.Source)),
+            New_String (To_String (Config.Theme_Dir)), Null_Ptr);
          Status : int;
       begin
          GNAT.OS_Lib.Free (Path);

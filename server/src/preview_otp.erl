@@ -3,7 +3,7 @@
 -export([listen/2, lookup/2, respond/4]).
 
 listen(Handler, Watch) ->
-    [Root, PortText, Executable, Source] = init:get_plain_arguments(),
+    [Root, PortText, Executable, Source, Theme] = init:get_plain_arguments(),
     {ok, Listener} = gen_tcp:listen(list_to_integer(PortText), [
         binary, {ip, {127,0,0,1}}, {active, false}, {reuseaddr, true},
         {packet, http_bin}, {packet_size, 8192}, {send_timeout, 5000}]),
@@ -11,7 +11,7 @@ listen(Handler, Watch) ->
     {ok, _} = pg:start_link(),
     persistent_term:put(drama_output, unicode:characters_to_binary(Root)),
     spawn_link(Watch(unicode:characters_to_binary(Executable),
-                     unicode:characters_to_binary(Source))),
+                     {unicode:characters_to_binary(Source), unicode:characters_to_binary(Theme)})),
     io:format("DRAMA preview http://127.0.0.1:~B/~n", [Port]),
     accept(Listener, Handler, Port).
 

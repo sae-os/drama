@@ -38,7 +38,7 @@ package body Settings is
       Result : Config;
       Section : Unbounded_String;
       Number : Natural := 0;
-      Title_Set, Source_Set, Output_Set : Boolean := False;
+      Theme_Set, Title_Set, Source_Set, Output_Set : Boolean := False;
 
       procedure Fail (Reason : String) is
       begin
@@ -100,6 +100,11 @@ package body Settings is
                Assign (Result.Source, Source_Set);
             elsif Section = "build" and Key = "build-dir" then
                Assign (Result.Output, Output_Set);
+            elsif Section = "theme" then
+               if Key /= "directory" then
+                  Fail ("unknown theme setting: " & Key);
+               end if;
+               Assign (Result.Theme_Dir, Theme_Set);
             end if;
          end;
       end Parse;
@@ -119,6 +124,20 @@ package body Settings is
          Outdir : constant String := To_String (Result.Output);
       begin
          Validate (Src);
+         if Theme_Set then
+            declare
+               Dir : constant String := To_String (Result.Theme_Dir);
+               function Overlaps (Path : String) return Boolean is
+                 (Contains (Dir, Path) or else Contains (Path, Dir));
+            begin
+               Validate (Dir);
+               if Overlaps (Src) or else Overlaps (Outdir)
+                 or else Overlaps (Outdir & ".drama-tmp")
+               then
+                  raise Use_Error with "theme overlaps book paths: " & Dir;
+               end if;
+            end;
+         end if;
          Validate (Outdir);
          if Contains (Src, Outdir) or else Contains (Outdir, Src) then
             raise Use_Error with "source and output directories overlap";

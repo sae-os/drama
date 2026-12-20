@@ -1,0 +1,69 @@
+# Local themes
+
+Start with a book created by `drama init`. Create a directory named
+`skin` next to `book.toml` and append this section to the configuration.
+
+~~~toml
+[theme]
+directory = "skin"
+~~~
+
+Create `skin/theme.css` and run `drama check` followed by `drama build`.
+
+~~~css
+:root { --accent: #95400d; }
+@media (prefers-color-scheme: dark) {
+  :root { --accent: #ffb475; }
+}
+~~~
+
+The reader loads your stylesheet after its own. Other color variables
+include `--paper`, `--ink`, `--line`, `--wash`, `--warm` and `--muted`.
+Remove the configuration section to restore the embedded theme.
+For a full example, copy the repository's `docs/field-theme` directory
+to `skin` before adding the section.
+
+## Files
+
+Use a dedicated directory separate from source, output and staging.
+Absolute paths, symlinks, backslashes and dot components are rejected.
+A configured directory must exist. All files inside are optional.
+
+| Entry | Purpose |
+| --- | --- |
+| theme.css | Local style overrides |
+| theme.js | Deferred browser script following the reader |
+| logo.svg | Decorative logo beside the book title |
+| favicon.svg | Browser icon |
+| assets/ | Public files copied recursively, including hidden files |
+| page.html | Page template used at build time |
+
+Published files live under `_drama/theme/`. Reserve that path in the
+source tree. Reference assets from CSS with `url("assets/banner.svg")`.
+DRAMA adjusts its generated links for nested chapters. Literal links
+in custom HTML stay as written. The builder checks paths and slots.
+It does not parse CSS or verify URLs inside scripts or templates.
+
+## Page template
+
+~~~html
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>{{title}}</title>{{assets}}</head>
+<body>{{header}}
+<div class="layout">{{navigation}}{{article}}</div>
+{{outline}}{{footer}}</body></html>
+~~~
+
+Use each required slot exactly once on a single line. Place `{{title}}`
+inside the title element and `{{assets}}` in the head. Put `{{header}}`,
+`{{navigation}}` and `{{article}}` in the body. These include the skip link,
+search controls, chapter links and main element. Optional `{{outline}}`
+lists heading links and `{{footer}}` prints the book title. Unknown,
+duplicate or unfinished slots stop the build.
+
+Only use trusted themes. DRAMA escapes book text and inserts rendered
+fragments once. It copies literal template markup verbatim. Keep slots
+out of attributes and scripts. Theme scripts run in readers' browsers.
+Keep dependencies local for offline use. Preview watches the selected
+directory and keeps the last successful output after a failed rebuild.
