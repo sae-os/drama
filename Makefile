@@ -106,3 +106,8 @@ BENCH_SIZES ?= 100 1000 10000
 BENCH_RUNS ?= 3
 bench: preview
 	python3 tests/search_bench.py "$(BENCH_BINARY)" --sizes $(BENCH_SIZES) --runs $(BENCH_RUNS) --preview
+
+.PHONY: test-browsers
+test-browsers: build
+	sh tests/reader.sh
+	python3 tests/reader_matrix.py

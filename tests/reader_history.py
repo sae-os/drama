@@ -54,6 +54,16 @@ def preferences(base):
           innerWidth === 640 && devicePixelRatio === 2 &&
           document.documentElement.scrollWidth <= innerWidth""")
     request(session + "/goog/cdp/execute", {
+        "cmd": "Emulation.setEmulatedMedia", "params": {"features": [
+            {"name": "forced-colors", "value": "active"}]}})
+    assert execute("""const input = document.querySelector('#search input');
+        input.focus();
+        return matchMedia('(forced-colors: active)').matches &&
+          getComputedStyle(input).outlineStyle !== 'none' &&
+          getComputedStyle(input).color !== getComputedStyle(input).backgroundColor""")
+    request(session + "/goog/cdp/execute", {
+        "cmd": "Emulation.setEmulatedMedia", "params": {"features": []}})
+    request(session + "/goog/cdp/execute", {
         "cmd": "Emulation.clearDeviceMetricsOverride", "params": {}})
 
 
