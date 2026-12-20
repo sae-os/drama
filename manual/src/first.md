@@ -18,7 +18,7 @@ and run `drama build` again. Repeating `drama init` keeps existing files.
 
 ## Reading offline
 
-Press `/` to find a chapter, Enter to open the first match and Escape to
+Press `/` to [search the book](search.md), Enter to open the first match and Escape to
 clear the search. The left and right arrow keys change chapters. Without
 JavaScript you can follow the chapter links and read every page.
 

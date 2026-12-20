@@ -84,3 +84,7 @@ compatibility: build
 	python3 -B tests/corpus.py gfm
 
 check: test-fuzz compatibility
+
+.PHONY: bench-search
+bench-search: build
+	python3 tests/search_bench.py

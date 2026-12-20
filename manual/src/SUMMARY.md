@@ -1,6 +1,7 @@
 # Summary
 # Getting started
 - [Your first book](first.md)
+- [Offline search](search.md)
 - [Local preview](preview.md)
 - [Local themes](themes.md)
 - [Reader navigation](navigation.md)

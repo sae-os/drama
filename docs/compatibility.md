@@ -186,3 +186,22 @@ or substitute `gfm` to inspect differences. Only refresh a baseline with
   discharged all 32 checks, including first-match and absence guarantees
   for delimiter search. The quantified prefix invariant runs in proof only
   to avoid quadratic rescanning. The enclosing Ada parser remains unproved.
+
+## Search index and themes
+
+The embedded reader loads `_drama/index.js` before `reader.js`. It uses
+no fetch requests. The reader accepts the original title, page and text
+triples. New rows append a section table starting with version 1. Each
+entry stores an anchor ID and two zero-based UTF-16 offsets into the
+original plain text. The end offset is exclusive. Headings and the next
+heading boundary delimit the section body. Drafts and homepage aliases
+do not create extra rows.
+
+Use the header and assets slots in custom templates. Style `#search`,
+`#results a`, `#results mark`, `#results small` and `#results button`.
+The reader writes excerpts as text. It uses browser grapheme segmentation
+to preserve original spelling and avoid splitting characters. Without
+Intl.Segmenter, complex Unicode matches may appear without a highlight.
+
+Node.js runs the ranking tests in the development shell. Generated books
+and the Ada CLI do not need it. See the [local benchmark](search-benchmark.md).
