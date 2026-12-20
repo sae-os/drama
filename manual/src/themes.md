@@ -71,3 +71,18 @@ fragments once. It copies literal template markup verbatim. Keep slots
 out of attributes and scripts. Theme scripts run in readers' browsers.
 Keep dependencies local for offline use. Preview watches the selected
 directory and keeps the last successful output after a failed rebuild.
+
+## Appearance controls
+
+Include `{{appearance}}` once in the body to enable [reader preferences](appearance.md).
+Place it outside other forms. Omitting the slot keeps the template in control.
+
+Set `--paper` and `--wash` on the root for opaque page and panel backgrounds.
+Use `--ink`, `--muted`, `--line`, `--warm` and `--accent` for text, secondary
+text, borders, highlights and links. Use light-dark() to follow the active
+color scheme. Test your own defaults for contrast in every palette. A reader
+accent takes precedence on screen when the backgrounds resolve to opaque RGB.
+
+~~~css
+:root { --accent: light-dark(#95400d, #ffb475) }
+~~~

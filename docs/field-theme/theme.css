@@ -1,7 +1,4 @@
-:root { --accent: #95400d; }
-@media (prefers-color-scheme: dark) {
-  :root { --accent: #ffb475; }
-}
+:root { --accent: light-dark(#95400d, #ffb475); }
 .reading { min-width: 0; }
 .reading > nav { border-left: 3px solid var(--accent); padding-left: 1rem; }
 footer { border-top: 1px solid var(--line); padding-top: 1rem; color: var(--muted); }
