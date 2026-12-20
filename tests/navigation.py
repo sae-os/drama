@@ -69,3 +69,29 @@ with tempfile.TemporaryDirectory() as tmp:
     template.write_text(layout + "{{breadcrumbs}}")
     assert "duplicate slot" in run("check", False)
     template.write_text(layout)
+
+    template.write_text(layout + "{{tools}}")
+    themed = config.read_text()
+    run("build")
+    assert "Page tools" not in page()
+    repo = '[repository]\nurl="https://github.com/example/book"\n'
+    revision = "a" * 40
+    settings = repo + f'prefix="docs café"\nbranch="docs/new"\nrevision="{revision}"\n'
+    config.write_text(themed + settings)
+    run("build")
+    path = "docs%20caf%C3%A9/src/guide/README.md"
+    for html in (page(), page("guide/index.html")):
+        for action in ("edit/docs/new", "commits/docs/new", "blob/" + revision):
+            assert f'https://github.com/example/book/{action}/{path}"' in html
+        assert "issues/new" in html
+    config.write_text(themed + repo)
+    run("build")
+    assert "issues/new" in page() and "View source" not in page()
+    saved = page()
+    for invalid in ('url="http://github.com/a/b"', 'url="https://user@github.com/a/b"',
+                    'url="https://github.com/a/b?x"', 'prefix="../book"',
+                    'revision="abc"', 'branch="one/../two"', 'branch="main"'):
+        config.write_text(themed + "[repository]\n" + invalid + "\n")
+        for cmd in ("check", "build"):
+            assert "book.toml:" in run(cmd, False)
+        assert page() == saved

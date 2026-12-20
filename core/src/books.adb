@@ -1,3 +1,4 @@
+with Web_Links;
 with Templates;
 with Reader;
 with Spans;
@@ -208,6 +209,38 @@ package body Books is
          Put (Output, "</main>");
       end Article;
 
+      procedure Tools is
+         Branch : constant String := Web_Links.Encode (To_String (Config.Branch));
+         Revision : constant String := To_String (Config.Revision);
+         Source : constant String := "/" & Web_Links.Encode
+           ((if Config.Prefix = "" then "" else To_String (Config.Prefix) & "/")
+            & To_String (Config.Source & "/" & Current.Source));
+
+         procedure Action (Label, Path : String) is
+         begin
+            Put (Output, "<li><a href=""");
+            Text (To_String (Config.Repository) & "/" & Path);
+            Put (Output, """>" & Label & "</a></li>");
+         end Action;
+      begin
+         if Config.Repository = "" then
+            return;
+         end if;
+         Put (Output, "<nav aria-label=""Page tools"" class=""tools""><ul>");
+         if Revision /= "" or Branch /= "" then
+            Action ("View source", "blob/" & (if Revision /= "" then Revision else Branch) & Source);
+         end if;
+         if Branch /= "" then
+            Action ("Edit page", "edit/" & Branch & Source);
+            Action ("View history", "commits/" & Branch & Source);
+         end if;
+         if Revision /= "" then
+            Action ("Permanent source link", "blob/" & Revision & Source);
+         end if;
+         Action ("Report issue", "issues/new");
+         Put (Output, "</ul></nav>");
+      end Tools;
+
       procedure Breadcrumbs is
       begin
          Put (Output, "<nav aria-label=""Breadcrumbs"" class=""breadcrumbs""><ol>");
@@ -300,6 +333,7 @@ package body Books is
             when Templates.Article => Article;
             when Templates.Breadcrumbs => Breadcrumbs;
             when Templates.Outline => Outline;
+            when Templates.Tools => Tools;
             when Templates.Footer =>
                Put (Output, "<footer>");
                Text (To_String (Config.Title));
