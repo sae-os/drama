@@ -169,9 +169,21 @@
         const selection = window.getSelection();
         selection.selectAllChildren(code);
         button.textContent = 'Selected';
-        if (document.execCommand('copy')) {
-          selection.removeAllRanges();
-          button.textContent = 'Copied!';
+        // Selection serialization can drop a final newline in Chromium.
+        const copySource = event => {
+          if (event.clipboardData) {
+            event.clipboardData.setData('text/plain', source);
+            event.preventDefault();
+          }
+        };
+        document.addEventListener('copy', copySource);
+        try {
+          if (document.execCommand?.('copy')) {
+            selection.removeAllRanges();
+            button.textContent = 'Copied!';
+          }
+        } finally {
+          document.removeEventListener('copy', copySource);
         }
       }
       clearTimeout(reset);

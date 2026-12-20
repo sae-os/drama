@@ -42,3 +42,21 @@ with tempfile.TemporaryDirectory() as tmp:
     assert html.count("<blockquote") == html.count("</blockquote>")
     assert 'data-alert="DANGER"' not in html and "[!UNKNOWN]" in html
     assert "</blockquote><p>After" in html
+
+    html = render(fixture)
+    assert '<span class="language">toml</span>book.toml</figcaption>' in html
+    assert 'book.toml' in index.read_text()
+    assert run("test").count("sh,test") == 1
+    html = render('> ```odd-lang caption="例 <img> & **literal**"\n> x\n> ```\n\n'
+                  '~~~caption="plain"\ny\n~~~\n\n~~~text ignored\nz\n~~~\n\n~~~c++\nw')
+    assert "例 &lt;img&gt; &amp; **literal**" in html
+    assert "<figcaption>plain</figcaption>" in html
+    assert html.count('<figure class="listing">') == html.count("</figure>") == 3
+    assert "<pre><code>z\n</code></pre>" in html
+    assert 'class="language">c++' in html
+    for info in ('sh caption=""', 'sh caption="a" caption="b"', 'sh caption="bad',
+                 'caption=oops', 'sh,test caption="x"', 'mermaid caption="x"'):
+        chapter.write_text(f"# X\n~~~{info}\ntouch sentinel\n~~~\n")
+        for command in ("check", "build", "test"):
+            assert "introduction.md:2:" in run(command, ok=False)
+        assert page.read_text() == html and not (root / "sentinel").exists()

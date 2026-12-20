@@ -11,7 +11,7 @@ cd "$tmp"
 "$drama" init
 mkdir src/sub
 echo '- [Second](sub/chapter.md)' >> src/SUMMARY.md
-printf '# Second\n\n~~~\nprocedure Example\n  return "<&>";\n~~~\n' > src/sub/chapter.md
+printf '# Second\n\n~~~ada caption="example.adb"\nprocedure Example\n\t-- café\n  return "<&>";\n~~~\n' > src/sub/chapter.md
 for i in $(seq 1 12); do
   printf '\n## Lookup %s\n\n~~~\ngetpgrp() <img onerror=alert(1)>\n~~~\n' "$i" >>src/sub/chapter.md
 done
@@ -33,11 +33,23 @@ addEventListener('DOMContentLoaded', () => {
   let copied;
   Object.defineProperty(navigator, 'clipboard', {value: {writeText(text) { copied = text; }}});
   document.querySelector('.code-block button').click();
+  const expected = copied;
+  navigator.clipboard.writeText = () => { throw Error('no clipboard'); };
+  let fallback;
+  document.execCommand = () => {
+    const data = new DataTransfer();
+    const event = new ClipboardEvent('copy', {clipboardData: data, cancelable: true});
+    document.dispatchEvent(event);
+    fallback = data.getData('text/plain');
+    return event.defaultPrevented;
+  };
+  document.querySelector('.code-block button').click();
+  if (fallback !== expected) return;
   const input = document.querySelector('input');
   document.dispatchEvent(new KeyboardEvent('keydown', {key:'/'}));
   input.value = 'beacon observations';
   input.dispatchEvent(new Event('input'));
-  if (copied === 'procedure Example\n  return "<&>";\n' &&
+  if (copied === 'procedure Example\n\t-- café\n  return "<&>";\n' &&
       document.activeElement === input &&
       document.querySelector('#results a').href.endsWith('/introduction.html#beacon-observations') &&
       document.querySelector('pre .kw').textContent === 'procedure') {
@@ -122,6 +134,8 @@ addEventListener('load', () => {
         search.value = value;
         search.dispatchEvent(new win.Event('input'));
       };
+      query('example.adb');
+      check(get('#results a').href.endsWith('/sub/chapter.html#second'));
       query('getpgrp()');
       check(doc.querySelectorAll('#results a').length === 10);
       check(!get('#results img') && get('#results mark').textContent === 'getpgrp()');
