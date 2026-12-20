@@ -28,6 +28,8 @@ with tempfile.TemporaryDirectory() as tmp:
     (root / "src").rename(src)
     config = root / "book.toml"
     config.write_text('[book]\nsrc="chapters"\n[build]\nbuild-dir="out/site"\n')
+    (src / "missing.md").write_text("# Lost chapter\n")
+    config.write_text(config.read_text() + '[errors]\nnot-found="missing.md"\n')
     (src / "space name.png").write_bytes(b"\x00\xff")
     server = subprocess.Popen(
         [cli, "serve", "--port", "0"], cwd=root, stdout=subprocess.PIPE, text=True
@@ -44,7 +46,10 @@ with tempfile.TemporaryDirectory() as tmp:
         assert request("/index.html?q=test", "HEAD") == (200, "text/html; charset=utf-8", b"")
         assert request("/space%20name.png") == (200, "image/png", b"\x00\xff")
         assert request("/_drama/reader.css")[1].startswith("text/css")
-        assert request("/missing")[0] == 404
+        status, mime, body = request("/deep/missing/page")
+        assert status == 404 and mime.startswith("text/html")
+        assert b"Lost chapter" in body and b'href="/_drama/reader.css"' in body
+        assert request("/deep/missing/page", "HEAD") == (404, mime, b"")
         assert request("/", "POST")[0] == 405
         assert request("/book.toml")[0] == 404
         link = root / "out/site/link"

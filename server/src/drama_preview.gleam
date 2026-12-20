@@ -61,7 +61,11 @@ fn handle(request: Request, method: String, path: String) -> Nil {
         }
         Found(extension, body) ->
           respond(request, 200, content_type(extension), body)
-        Missing -> error(request, 404, "Not found")
+        Missing ->
+          case lookup(request, "/404.html") {
+            Found(".html", body) -> respond(request, 404, content_type(".html"), body)
+            _ -> error(request, 404, "Not found")
+          }
         Forbidden -> error(request, 403, "Forbidden")
         Invalid -> error(request, 400, "Bad request")
       }

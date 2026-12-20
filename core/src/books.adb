@@ -517,7 +517,14 @@ package body Books is
       for Part of Layout loop
          case Part.Kind is
             when Templates.Literal => Put (Output, To_String (Part.Text));
-            when Templates.Title => Text (To_String (Config.Title));
+            when Templates.Title =>
+               if Root_Relative then
+                  Put (Output, "404 &mdash; ");
+               elsif Config.Layout = "wiki" and then Current.Label /= Config.Title then
+                  Text (To_String (Current.Label));
+                  Put (Output, " &mdash; ");
+               end if;
+               Text (To_String (Config.Title));
             when Templates.Assets => Assets;
             when Templates.Header => Header;
             when Templates.Navigation => Navigation;

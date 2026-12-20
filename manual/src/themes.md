@@ -86,3 +86,22 @@ accent takes precedence on screen when the backgrounds resolve to opaque RGB.
 ~~~css
 :root { --accent: light-dark(#95400d, #ffb475) }
 ~~~
+
+## Wiki titles and reader controls
+
+In wiki layouts, the title slot combines the chapter label and book title.
+The custom error page uses 404 and the book title. Serve the site at the
+origin root so error page links work even when the requested URL is nested.
+
+Use an appearance table to control what readers can change.
+
+~~~toml
+[appearance]
+allow-accent = "off"
+allow-palette = "on"
+allow-font-size = "on"
+allow-width = "on"
+~~~
+
+Locked settings ignore saved choices. Reset all clears only the choices
+the reader can currently change. Lock all four to hide the panel.

@@ -77,7 +77,8 @@ with tempfile.TemporaryDirectory() as tmp:
     assert res.returncode == 0, res.stderr
     assert (dist / "index.html").is_file() and (dist / "404.html").is_file()
     not_found_html = (dist / "404.html").read_text()
-    assert 'href="/_drama/reader.css"' in not_found_html
+    assert "<title>404 &mdash; " in not_found_html
+    assert 'href="/_drama/reader.css"'  in not_found_html
     assert 'src="/_drama/reader.js"' in not_found_html
     assert 'href="/index.html"' in not_found_html
     assert 'href="/introduction.html"' in not_found_html

@@ -44,3 +44,32 @@ const memory = load(script);
 memory.saved.width = 'wide';
 memory.save();
 assert.equal(memory.saved.width, 'wide');
+
+// A site may temporarily lock preferences without destroying the reader's choices.
+function permissions(enabled) {
+  const saved = {width: 'wide', size: 'large', palette: 'light', accent: '#ffffff'};
+  const buttons = [];
+  const panel = {hidden: true, append(el) { if (el.type === 'button') buttons.push(el); }};
+  const root = {dataset: {}, style: {removeProperty() {}}};
+  const document = {
+    currentScript: {src: script}, documentElement: root,
+    getElementById: () => panel,
+    querySelector: name => ({content: name.includes('allow-width') && enabled ? 'on'
+      : name.includes('drama-palette') ? 'dark' : 'off'}),
+    createElement: () => ({append() {}, addEventListener(event, callback) { this[event] = callback; }})
+  };
+  vm.runInNewContext(fs.readFileSync('theme/preferences.js', 'utf8'), {
+    document, matchMedia: () => ({addEventListener() {}}),
+    dramaPreferences: () => ({saved, choices: prefs.choices, save() {}})
+  });
+  assert.equal(panel.hidden, !enabled);
+  assert.deepEqual(root.dataset, {palette: 'dark', size: 'standard', width: enabled ? 'wide' : 'standard'});
+  assert.equal(buttons.length, enabled ? 1 : 0);
+  if (enabled) {
+    buttons[0].click();
+    assert.equal(root.dataset.width, 'standard');
+    assert.deepEqual(saved, {size: 'large', palette: 'light', accent: '#ffffff'});
+  }
+}
+permissions(false);
+permissions(true);
