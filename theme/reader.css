@@ -1,22 +1,24 @@
 :root {
   color-scheme: light dark;
-  --paper: #fcfbf7;
-  --ink: #242d32;
-  --muted: #59646b;
-  --line: #dadcd5;
-  --wash: #efefe9;
-  --accent: #00675d;
-  --warm: #9c4026;
+  --paper: light-dark(#fcfbf7, #171d1f);
+  --ink: light-dark(#242d32, #edf1eb);
+  --muted: light-dark(#59646b, #b5c1c0);
+  --line: light-dark(#dadcd5, #3b4849);
+  --wash: light-dark(#efefe9, #232d30);
+  --accent: light-dark(#00675d, #78dfc4);
+  --warm: light-dark(#9c4026, #ffab85);
   font: 17px/1.65 system-ui, sans-serif;
   color: var(--ink);
   background: var(--paper);
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #171d1f; --ink: #edf1eb; --muted: #b5c1c0;
-    --line: #3b4849; --wash: #232d30; --accent: #78dfc4; --warm: #ffab85;
+@media screen {
+  :root:is([data-palette="light"], :not([data-palette]):has(meta[name="drama-palette"][content="light"])) { color-scheme: light }
+  :root:is([data-palette="dark"], :not([data-palette]):has(meta[name="drama-palette"][content="dark"])) { color-scheme: dark }
+  :root:is([data-palette="black"], :not([data-palette]):has(meta[name="drama-palette"][content="black"])) {
+    color-scheme: dark; --paper: #000; --wash: #161616;
   }
 }
+@media print { :root { color-scheme: light } }
 * { box-sizing: border-box }
 body { margin: auto; max-width: 76rem; padding: 0 4vw 5rem }
 header { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; padding: 1.2rem 0; border-bottom: 1px solid var(--line) }

@@ -200,6 +200,8 @@ package body Books is
 
       procedure Assets is
       begin
+         Put_Line (Output, "<meta name=""drama-palette"" content="""
+                   & To_String (Config.Palette) & """>");
          Put_Line (Output, "<link rel=""stylesheet"" href=""" & Prefix & "reader.css"">");
          Put_Line (Output, "<script defer src=""" & Prefix & "index.js""></script>");
          if Has ("theme.css") then
