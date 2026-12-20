@@ -93,3 +93,9 @@ check: test-fuzz compatibility
 .PHONY: bench-search
 bench-search: build
 	python3 tests/search_bench.py
+
+.PHONY: stress
+SEED ?= 60219
+CASES ?= 10000
+stress: build
+	python3 -B tests/fuzz.py --seed $(SEED) --cases $(CASES)
