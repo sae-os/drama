@@ -13,6 +13,8 @@ extensions = assets.replace('"', '""')
 lines = ["package Theme is", f'   Extensions : constant String := "{extensions}";']
 for name, suffix in (("CSS", "css"), ("JS", "js")):
     source = Path(f"theme/reader.{suffix}").read_text(encoding="ascii")
+    if suffix == "js":
+        source = Path("theme/search.js").read_text(encoding="ascii") + "\n" + source
     lines.append(f"   {name} : constant String :=")
     for line in source.splitlines():
         lines.append('     "' + line.replace('"', '""') + '" & ASCII.LF &')

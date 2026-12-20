@@ -2,36 +2,96 @@
   const search = document.querySelector('#search input');
   const results = document.querySelector('#results');
   const root = document.querySelector('header > .home').href;
-  search.parentElement.hidden = false;
-  search.addEventListener('input', () => {
+  const pages = dramaSearch.prepare(window.dramaIndex);
+  search.parentElement.hidden = !pages;
+  const status = document.createElement('span');
+  status.setAttribute('role', 'status');
+  search.setAttribute('aria-controls', 'results');
+
+  function highlight(node, text, query, limit) {
+    const [before, match, after] = dramaSearch.excerpt(text, query, limit);
+    node.append(before);
+    if (match) {
+      const mark = document.createElement('mark');
+      mark.textContent = match;
+      node.append(mark);
+    }
+    node.append(after);
+  }
+
+  function clear() {
+    search.value = '';
     results.replaceChildren();
-    const query = search.value.trim().toLowerCase();
-    if (!query) return;
-    for (const [title, path, text] of window.dramaIndex) {
-      if (!(title + ' ' + text).toLowerCase().includes(query)) continue;
-      const link = document.createElement('a');
-      link.textContent = title;
-      link.href = new URL('./' + path, root);
-      results.append(link);
+    status.textContent = '';
+  }
+
+  function show() {
+    results.replaceChildren();
+    if (!pages || !search.value.trim()) return;
+    const hits = dramaSearch.rank(pages, search.value);
+    results.append(status);
+    let shown = 0;
+    const more = document.createElement('button');
+    more.textContent = 'Show more';
+    function batch() {
+      more.remove();
+      const previous = shown;
+      for (const {page, section, url, query} of hits.slice(shown, shown + 10)) {
+        const link = document.createElement('a');
+        link.href = new URL('./' + url, root);
+        const title = document.createElement('strong');
+        highlight(title, page.title, query, page.title.length);
+        link.append(title);
+        if (url !== page.url) {
+          link.append(' / ');
+          highlight(link, section.heading, query, section.heading.length);
+        }
+        if (section.body) {
+          const snippet = document.createElement('small');
+          highlight(snippet, section.body, query, 150);
+          link.append(snippet);
+        }
+        results.append(link);
+        shown++;
+      }
+      status.textContent = hits.length ? 'Showing ' + shown + ' of ' + hits.length :
+        'No matching chapters';
+      if (shown < hits.length) results.append(more);
+      if (previous) results.querySelectorAll('a')[previous].focus();
     }
-    if (!results.childElementCount) {
-      const message = document.createElement('span');
-      message.textContent = 'No matching chapters';
-      results.append(message);
-    }
+    more.addEventListener('click', batch);
+    batch();
+  }
+  search.addEventListener('input', event => { if (!event.isComposing) show(); });
+  search.addEventListener('compositionend', show);
+  results.addEventListener('click', event => {
+    if (event.target.closest('a') && !event.ctrlKey && !event.metaKey && !event.shiftKey)
+      setTimeout(clear, 0);
   });
   document.addEventListener('keydown', event => {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.target instanceof Element && event.target !== search &&
+    if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+    if (event.target === search || results.contains(event.target)) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        clear();
+        search.focus();
+      } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const items = [search, ...results.querySelectorAll('a, button')];
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        items[(items.indexOf(event.target) + step + items.length) % items.length].focus();
+      } else if (event.target === search && event.key === 'Enter') {
+        event.preventDefault();
+        results.querySelector('a')?.click();
+      }
+      return;
+    }
+    if (event.target instanceof Element &&
         (event.target.isContentEditable ||
          event.target.closest('input,textarea,select,button,summary,[role="textbox"]'))) return;
     if (event.key === 'Escape') {
-      results.replaceChildren();
-      search.value = '';
-      search.blur();
-    } else if (event.target === search) {
-      if (event.key === 'Enter') results.querySelector('a')?.click();
-    } else if (event.key === '/') {
+      clear();
+    } else if (pages && event.key === '/') {
       event.preventDefault();
       search.focus();
     } else if (!window.getSelection().toString()) {

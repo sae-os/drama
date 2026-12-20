@@ -10,6 +10,8 @@ package Spans is
       Value, Label : Unbounded_String;
    end record;
    package Lists is new Ada.Containers.Vectors (Positive, Span);
+   function Is_Heading (Node : Span) return Boolean is
+     (Node.Form = Anchor and then Node.Label /= "aside");
    function Parse (Document : Blocks.Tokens.Vector) return Lists.Vector;
 
    type URL_Kind is (Local, External, Unsafe);

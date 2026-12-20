@@ -12,6 +12,9 @@ cd "$tmp"
 mkdir src/sub
 echo '- [Second](sub/chapter.md)' >> src/SUMMARY.md
 printf '# Second\n\n~~~\nprocedure Example\n  return "<&>";\n~~~\n' > src/sub/chapter.md
+for i in $(seq 1 12); do
+  printf '\n## Lookup %s\n\n~~~\ngetpgrp() <img onerror=alert(1)>\n~~~\n' "$i" >>src/sub/chapter.md
+done
 cp "$fixture" src/introduction.md
 cat >> src/introduction.md <<'MD'
 
@@ -36,7 +39,7 @@ addEventListener('DOMContentLoaded', () => {
   input.dispatchEvent(new Event('input'));
   if (copied === 'procedure Example\n  return "<&>";\n' &&
       document.activeElement === input &&
-      document.querySelector('#results a').href.endsWith('/introduction.html') &&
+      document.querySelector('#results a').href.endsWith('/introduction.html#beacon-observations') &&
       document.querySelector('pre .kw').textContent === 'procedure') {
     document.body.dataset.test = 'passed';
   }
@@ -114,6 +117,24 @@ addEventListener('load', () => {
     if (width === 1440) check(get('.reading').offsetWidth > before);
     if (scripted) {
       check(get('.outline a[aria-current=location]'));
+      const search = get('#search input');
+      const query = value => {
+        search.value = value;
+        search.dispatchEvent(new win.Event('input'));
+      };
+      query('getpgrp()');
+      check(doc.querySelectorAll('#results a').length === 10);
+      check(!get('#results img') && get('#results mark').textContent === 'getpgrp()');
+      check(get('#results').getBoundingClientRect().right <= width);
+      get('#results button').click();
+      check(doc.querySelectorAll('#results a').length === 12);
+      check(doc.activeElement === doc.querySelectorAll('#results a')[10]);
+      query('Second');
+      check(get('#results a').href.endsWith('/sub/chapter.html'));
+      query('missing-term');
+      check(!get('#results a') && get('#results [role=status]'));
+      query('');
+      check(!get('#results').childElementCount);
       const input = doc.createElement('textarea');
       doc.body.append(input);
       const slash = new win.KeyboardEvent('keydown', {key:'/', bubbles:true, cancelable:true});

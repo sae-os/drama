@@ -38,8 +38,9 @@ the output directory. If upgrading from Stage 1, move the old output aside
 before building so DRAMA can create its file list.
 
 Use the left and right arrow keys to change chapters. Press `/` to search
-across the book, Enter to open the first match and Escape to clear it.
+across titles, headings and code, Enter to open the first match and Escape to clear it.
 Reading and chapter links work with JavaScript disabled.
+See [offline search](manual/src/search.md) for result ordering and keyboard shortcuts.
 
 For a wiki layout, add `layout = "wiki"` under `[reader]` in `book.toml`.
 See [reader navigation](manual/src/navigation.md) for breadcrumbs and GitHub links.

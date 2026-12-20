@@ -119,3 +119,9 @@ body.wiki { max-width: 108rem; padding-inline: 3vw }
   .layout, .wiki-layout { display: block }
   main { max-width: none }
 }
+#results { overflow-wrap: anywhere; overscroll-behavior: contain }
+#results:not(:empty) { border: 1px solid var(--line) }
+#results small { display: block; color: var(--muted); font-size: .85rem }
+#results button { width: 100%; cursor: pointer; color: var(--accent); background: var(--wash); border: 0 }
+#results :focus-visible { outline-offset: -3px }
+#results [role=status] { color: var(--muted); font-size: .8rem }

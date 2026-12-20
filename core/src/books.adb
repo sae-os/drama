@@ -185,7 +185,7 @@ package body Books is
          Text (To_String (Config.Title));
          Put_Line (Output, "</a><div id=""search"" role=""search"" hidden>"
                    & "<input type=""search"" aria-label=""Search chapters"" placeholder=""Search chapters  /"">"
-                   & "<div id=""results"" aria-live=""polite""></div></div>");
+                   & "<div id=""results""></div></div>");
          if Config.Header_URL /= "" then
             Put (Output, "<a class=""header-link"" href=""");
             Text (To_String (Config.Header_URL));
@@ -302,7 +302,7 @@ package body Books is
       begin
 
          for Node of Document loop
-            if Node.Form = Spans.Anchor and then Node.Label /= "aside" then
+            if Spans.Is_Heading (Node) then
                Start_Heading (Positive'Value (Slice (Node.Label, 2, 2)));
                Closing := "</" & Node.Label & ">" & LF;
                Put (Output, "<li><a href=""#");

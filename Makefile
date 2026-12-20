@@ -38,6 +38,8 @@ test: build
 	sh tests/cli.sh
 	sh tests/themes.sh
 	python3 tests/navigation.py
+	python3 tests/search.py
+	node tests/search.js
 	sh tests/examples.sh
 	sh tests/reference.sh
 
@@ -82,3 +84,7 @@ compatibility: build
 	python3 -B tests/corpus.py gfm
 
 check: test-fuzz compatibility
+
+.PHONY: bench-search
+bench-search: build
+	python3 tests/search_bench.py
