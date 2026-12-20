@@ -103,3 +103,9 @@ Run these targets from the repository root inside the Nix shell.
 
 [GNU Affero General Public License v3.0 only](LICENSE). See [REUSE.toml](REUSE.toml)
 for file coverage.
+
+### Local qualification
+
+See [reader qualification](docs/qualification.md) for browser requirements,
+repeatable stress tests, benchmark commands and measurements. Run large
+books on disk with enough space for both versions of the generated site.
