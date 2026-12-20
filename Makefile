@@ -99,3 +99,10 @@ SEED ?= 60219
 CASES ?= 10000
 stress: build
 	python3 -B tests/fuzz.py --seed $(SEED) --cases $(CASES)
+
+.PHONY: bench
+BENCH_BINARY ?= core/bin/drama
+BENCH_SIZES ?= 100 1000 10000
+BENCH_RUNS ?= 3
+bench: preview
+	python3 tests/search_bench.py "$(BENCH_BINARY)" --sizes $(BENCH_SIZES) --runs $(BENCH_RUNS) --preview
