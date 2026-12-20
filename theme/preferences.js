@@ -89,8 +89,12 @@
     control.type = 'button';
     control.textContent = text;
     control.addEventListener('click', () => {
-      delete saved.accent;
-      if (reset) for (const name of Object.keys(choices)) delete saved[name];
+      if (allowAccent) delete saved.accent;
+      if (reset) {
+        for (const name of Object.keys(choices)) {
+          if (allowed[name]) delete saved[name];
+        }
+      }
       save();
       apply();
     });

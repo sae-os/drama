@@ -97,6 +97,7 @@ grep -q 'data-theme="ready"' theme.dom
 # Exercise exact CSS viewport widths even when the browser enforces a minimum
 # window size. The outer document checks both normal and script-free readers.
 printf '\n[reader]\nlayout="wiki"\nsection-numbering="on"\nsource-metadata="on"\nupdated="2024-02-29"\n' >>book.toml
+printf "\n[appearance]\nallow-accent=\"on\"\n" >>book.toml
 cp themed/sub/chapter.html custom.html
 mv skin/page.html skin/unused
 mv skin/theme.js skin/unused-js
@@ -123,6 +124,7 @@ Path("widths.html").write_text("".join(frames))
 PY
 cat >>widths.html <<'JS'
 <script>
+addEventListener("error", e => document.body.dataset.failure = e.message + " at line " + e.lineno);
 addEventListener('load', () => {
   for (const [i, frame] of Array.from(document.querySelectorAll('iframe')).entries()) {
     const doc = frame.contentDocument, win = frame.contentWindow;
@@ -157,12 +159,15 @@ addEventListener('load', () => {
         check(win.getComputedStyle(get('main')).maxWidth === 'none');
         check(parseFloat(win.getComputedStyle(get('main')).fontSize) > 19);
         const color = get('#appearance input[type=color]');
-        color.value = '#ff8c42';
-        color.dispatchEvent(new win.Event('input'));
-        check(doc.documentElement.dataset.accent === 'custom');
-        choose('light');
-        check(!doc.documentElement.dataset.accent && get('#appearance [role=status]').textContent);
-        get('#appearance button:last-child').click();
+        check(Boolean(color) === Boolean(left));
+        if (color) {
+          color.value = '#ff8c42';
+          color.dispatchEvent(new win.Event('input'));
+          check(doc.documentElement.dataset.accent === 'custom');
+          choose('light');
+          check(!doc.documentElement.dataset.accent && get('#appearance [role=status]').textContent);
+        }
+        get("#appearance button:last-child").click();
         check(doc.documentElement.dataset.palette === 'system');
         panel.open = false;
         if (right) right.open = open;
@@ -213,7 +218,7 @@ addEventListener('load', () => {
 JS
 chromium --headless --disable-background-networking --no-first-run \
     --user-data-dir="$tmp/profile-widths" --dump-dom "file://$PWD/widths.html" > widths.dom
-grep -q 'data-widths="passed"' widths.dom
+grep -q 'data-widths="passed"' widths.dom || { grep -o 'data-failure="[^"]*"' widths.dom; exit 1; }
 
 if command -v chromedriver >/dev/null; then
     python3 "$scripts/reader_history.py" chapter.html
