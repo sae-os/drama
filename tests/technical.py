@@ -127,6 +127,19 @@ with tempfile.TemporaryDirectory() as tmp:
     for command in ("check", "build"):
         run(command, ok=False)
 
+    # Per-page frontmatter status and updated date.
+    config.write_text(base + enable)
+    html = render("---\nstatus: stub\nupdated: 2026-12-20\n---\n\n# Draft Page\n")
+    assert 'class="article-status" data-status="stub"' in html
+    assert 'Stub article' in html
+    assert 'Edition <time datetime="2026-12-20">2026-12-20</time>' in html
+    for kind in ("draft", "incomplete", "deprecated"):
+        assert f'data-status="{kind}"' in render(f"---\nstatus: {kind}\n---\n\n# P\n")
+    for bad_fm in ("status: bogus\n", "updated: 2026-99-99\n"):
+        chapter.write_text(f"---\n{bad_fm}---\n\n# Bad\n")
+        for command in ("check", "build"):
+            run(command, ok=False)
+
     # Every distributed stylesheet carries the original notices and icons.
     import base64
     vendor = Path("vendor/lucide")

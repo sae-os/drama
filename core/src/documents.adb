@@ -3,6 +3,7 @@ with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Ada.Text_IO; use Ada.Text_IO;
 with Blocks;
+with Includes;
 with GNAT.OS_Lib;
 with Settings;
 
@@ -23,7 +24,7 @@ package body Documents is
       return Result;
    end Load;
 
-   procedure Check (Root : String) is
+   procedure Check (Root : String; Not_Found : String := "") is
       Errors : Natural := 0;
       Anchors, Sources : Names.Set;
       First : Unbounded_String;
@@ -92,6 +93,13 @@ package body Documents is
       -- Collect every heading before checking forward references.
       for Node of Contents loop
          if Node.Form = Chapters.Chapter then
+            declare
+               Meta : constant Includes.Metadata :=
+                 Includes.Read_Metadata (Root, To_String (Node.Source));
+               pragma Unreferenced (Meta);
+            begin
+               null;
+            end;
             Sources.Insert (To_String (Node.Source));
             if First = "" then
                First := Node.Page;
@@ -112,6 +120,25 @@ package body Documents is
             end loop;
          end if;
       end loop;
+      if Not_Found /= "" then
+         if Book.Contains ("404.html") then
+            Report (Not_Found, 1, "404.html conflicts with an existing chapter");
+         elsif not GNAT.OS_Lib.Is_Regular_File (Root & "/" & Not_Found) then
+            Report (Not_Found, 1, "missing not-found page: " & Not_Found);
+         else
+            declare
+               Meta : constant Includes.Metadata := Includes.Read_Metadata (Root, Not_Found);
+               pragma Unreferenced (Meta);
+               Doc : constant Spans.Lists.Vector := Spans.Parse (Blocks.Read (Root, Not_Found));
+            begin
+               for Part of Doc loop
+                  if Part.Form in Spans.Link | Spans.Image then
+                     Validate (Not_Found, Part);
+                  end if;
+               end loop;
+            end;
+         end if;
+      end if;
       if Errors /= 0 then
          raise Data_Error with Settings.Trim (Errors'Image) & " errors";
       end if;

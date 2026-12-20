@@ -63,3 +63,30 @@ with tempfile.TemporaryDirectory() as tmp:
     collision.unlink()
     run("build")
     assert b"New version" in (book / "index.html").read_bytes() and not staging.exists()
+
+    # Custom --output directory and custom 404.html error page.
+    errors = root / "src/errors"
+    errors.mkdir()
+    (errors / "404.md").write_text("# 404 — Not found\n\nReturn to [home](../introduction.md).\n")
+    cfg = root / "book.toml"
+    cfg_base = cfg.read_text()
+    cfg.write_text(cfg_base + '\n[errors]\nnot-found = "errors/404.md"\n')
+    run("check")
+    dist = root / "dist"
+    res = subprocess.run([cli, "build", "--output", "dist"], cwd=root, capture_output=True, text=True)
+    assert res.returncode == 0, res.stderr
+    assert (dist / "index.html").is_file() and (dist / "404.html").is_file()
+    not_found_html = (dist / "404.html").read_text()
+    assert 'href="/_drama/reader.css"' in not_found_html
+    assert 'src="/_drama/reader.js"' in not_found_html
+    assert 'href="/index.html"' in not_found_html
+    assert 'href="/introduction.html"' in not_found_html
+    assert 'aria-current="page"' not in not_found_html
+    assert "404 — Not found" not in (dist / "_drama/index.js").read_text()
+    bad_out = subprocess.run([cli, "build", "--output", "../escape"], cwd=root, capture_output=True)
+    assert bad_out.returncode != 0
+    bad_src = subprocess.run([cli, "build", "--output", "src"], cwd=root, capture_output=True)
+    assert bad_src.returncode != 0
+    cfg.write_text(cfg_base + '\n[errors]\nnot-found = "errors/missing.md"\n')
+    bad_nf = subprocess.run([cli, "check"], cwd=root, capture_output=True, text=True)
+    assert bad_nf.returncode != 0 and "missing not-found page" in bad_nf.stderr
