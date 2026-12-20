@@ -14,11 +14,38 @@ package body Documents is
 
    function Load (Root : String; Contents : Chapters.Lists.Vector) return Pages.Map is
       Result : Pages.Map;
+      --  Only index landing pages referenced by linked parts. A part may
+      --  precede its target or share that target with many other parts.
+      Targets, Published, Anchors : Names.Set;
    begin
+      for Node of Contents loop
+         if Node.Form = Chapters.Part and then Node.Source /= "" then
+            Targets.Include (To_String (Node.Source));
+         end if;
+      end loop;
       for Node of Contents loop
          if Node.Form = Chapters.Chapter then
             Result.Insert (To_String (Node.Page), Spans.Parse
               (Blocks.Read (Root, To_String (Node.Source))));
+            if Targets.Contains (To_String (Node.Source)) then
+               Published.Include (To_String (Node.Source));
+               for Span of Result (To_String (Node.Page)) loop
+                  if Span.Form = Spans.Anchor then
+                     Anchors.Include (To_String (Node.Page & "#" & Span.Value));
+                  end if;
+               end loop;
+            end if;
+         end if;
+      end loop;
+      for Node of Contents loop
+         if Node.Form = Chapters.Part and then Node.Source /= "" then
+            if not Published.Contains (To_String (Node.Source)) then
+               raise Data_Error with "SUMMARY.md:" & Node.Line'Image
+                 & ": missing category chapter: " & To_String (Node.Source);
+            elsif Index (Node.Page, "#") /= 0 and then not Anchors.Contains (To_String (Node.Page)) then
+               raise Data_Error with "SUMMARY.md:" & Node.Line'Image
+                 & ": missing category anchor: " & To_String (Node.Page);
+            end if;
          end if;
       end loop;
       return Result;

@@ -115,8 +115,32 @@ package body Chapters is
          elsif Index (Line, "# ") = 1 then
             Depth := 0;
             Has_Parent := False;
-            if Line /= "# Summary" and then Line /= "# Table of Contents" then
-               Result.Append (Item'(Part, 0, To_Unbounded_String (Line (3 .. Line'Last)),
+            if Left = 3 and then Mid > Left then
+               if Mid = Left + 1 or else Line (Line'Last) /= ')' then
+                  Fail ("expected # [title](chapter.md#section)");
+               end if;
+               declare
+                  Label : constant String := Settings.Trim (Line (Left + 1 .. Mid - 1));
+                  URL : constant String := Settings.Trim (Line (Mid + 2 .. Line'Last - 1));
+                  Hash : constant Natural := Index (URL, "#");
+                  Last : constant Natural := (if Hash = 0 then URL'Last else Hash - 1);
+               begin
+                  if Label = "" or else Last < 4 or else URL (Last - 2 .. Last) /= ".md"
+                    or else Hash = URL'Last or else Index (URL, ":") /= 0
+                    or else Index (URL, "?") /= 0 or else Index (URL, "\") /= 0
+                  then
+                     Fail ("invalid category link: " & URL);
+                  end if;
+                  declare
+                     Path : constant String := Resolve ("SUMMARY.md", URL (1 .. Last));
+                     Dest : constant String := Page_Name (Path) & URL (Last + 1 .. URL'Last);
+                  begin
+                     Result.Append (Item'(Part, 0, Number, To_Unbounded_String (Label),
+                                          To_Unbounded_String (Path), To_Unbounded_String (Dest)));
+                  end;
+               end;
+            elsif Line /= "# Summary" and then Line /= "# Table of Contents" then
+               Result.Append (Item'(Part, 0, Number, To_Unbounded_String (Line (3 .. Line'Last)),
                                     Null_Unbounded_String, Null_Unbounded_String));
             end if;
             return;
@@ -149,7 +173,7 @@ package body Chapters is
             Link : constant String := Settings.Trim (Line (Mid + 2 .. Line'Last - 1));
          begin
             if Link = "" then
-               Result.Append (Item'(Draft, Depth, Label, Null_Unbounded_String, Null_Unbounded_String));
+               Result.Append (Item'(Draft, Depth, Number, Label, Null_Unbounded_String, Null_Unbounded_String));
                return;
             end if;
             declare
@@ -172,7 +196,7 @@ package body Chapters is
                   Fail ("duplicate output: " & Page);
                end if;
                Outputs.Insert (Page);
-               Result.Append (Item'(Chapter, Depth, Label, To_Unbounded_String (Path),
+               Result.Append (Item'(Chapter, Depth, Number, Label, To_Unbounded_String (Path),
                                     To_Unbounded_String (Page)));
             end;
          end;

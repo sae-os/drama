@@ -6,6 +6,7 @@ package Chapters is
    type Item is record
       Form : Kind;
       Depth : Natural;
+      Line : Positive;
       Label, Source, Page : Unbounded_String;
    end record;
    package Lists is new Ada.Containers.Vectors (Positive, Item);

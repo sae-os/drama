@@ -437,26 +437,34 @@ package body Books is
       end Tools;
 
       procedure Breadcrumbs is
+         procedure Parent (Label, Destination : String) is
+         begin
+            Put (Output, "<li><a href=""");
+            Text (Link_To (Destination));
+            Put (Output, """>");
+            Text (Label);
+            Put (Output, "</a></li>");
+         end Parent;
       begin
          if Position.Trail.Is_Empty then
             return;
          end if;
          Put (Output, "<nav aria-label=""Breadcrumbs"" class=""breadcrumbs""><ol>");
+         if Chapter_Number > 1 then
+            Parent (To_String (Config.Title), "index.html");
+         end if;
          for Node of Position.Trail loop
             if Node = Current then
                Put (Output, "<li aria-current=""page"">");
-            elsif Node.Form = Chapter then
-               Put (Output, "<li><a href=""");
-               Text (Relative (Page, To_String (Node.Page)));
-               Put (Output, """>");
+               Text (To_String (Node.Label));
+               Put (Output, "</li>");
+            elsif Node.Page /= "" then
+               Parent (To_String (Node.Label), To_String (Node.Page));
             else
                Put (Output, "<li>");
+               Text (To_String (Node.Label));
+               Put (Output, "</li>");
             end if;
-            Text (To_String (Node.Label));
-            if Node.Form = Chapter and then Node /= Current then
-               Put (Output, "</a>");
-            end if;
-            Put (Output, "</li>");
          end loop;
          Put (Output, "</ol></nav>");
       end Breadcrumbs;
@@ -591,7 +599,7 @@ package body Books is
                NF_Doc : constant Spans.Lists.Vector :=
                  Spans.Parse (Blocks.Read (To_String (Config.Source), NF_Path));
                NF_Item : constant Item :=
-                 (Chapter, 0, To_Unbounded_String ("Not Found"),
+                 (Chapter, 0, 1, To_Unbounded_String ("Not Found"),
                   Config.Not_Found, To_Unbounded_String ("404.html"));
                Empty_Pos : Location;
             begin
