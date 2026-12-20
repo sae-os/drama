@@ -313,8 +313,22 @@ package body Blocks is
                return;
             end if;
             End_Extensions;
-            if Quotes > 0 and then S in "[!NOTE]" | "[!WARNING]" | "[!TIP]" | "[!CAUTION]" | "[!IMPORTANT]" then
+            if Quotes > 0 and then S in "[!NOTE]" | "[!WARNING]" | "[!TIP]"
+              | "[!CAUTION]" | "[!IMPORTANT]" | "[!DANGER]" | "[!EXPERIMENTAL]"
+            then
                Finish;
+               -- Annotate the innermost quote. A second marker at the
+               -- same depth starts a sibling, even without a blank line.
+               End_Table;
+               while Depth > 0 loop
+                  Pop;
+               end loop;
+               if Result.Last_Element.Form = Markup and then Result.Last_Element.Value = "<blockquote>" then
+                  Result.Delete_Last;
+               else
+                  Emit ("</blockquote>");
+               end if;
+               Emit ("<blockquote data-alert=""" & S (3 .. S'Last - 1) & """>");
                Emit ("<strong class=""alert"">" & S (3 .. S'Last - 1) & "</strong>");
                return;
             end if;

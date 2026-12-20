@@ -125,3 +125,20 @@ body.wiki { max-width: 108rem; padding-inline: 3vw }
 #results button { width: 100%; cursor: pointer; color: var(--accent); background: var(--wash); border: 0 }
 #results :focus-visible { outline-offset: -3px }
 #results [role=status] { color: var(--muted); font-size: .8rem }
+
+blockquote[data-alert] {
+  border-inline-start: .22rem solid var(--alert-color, var(--accent));
+  background: var(--wash);
+  color: var(--ink);
+  padding: .65rem 1rem;
+  margin-inline: 0;
+}
+[data-alert] > .alert { color: var(--alert-color, var(--accent)); font-size: .9rem }
+[data-alert="NOTE"] { --alert-color: light-dark(#235495, #97caff) }
+[data-alert="TIP"] { --alert-color: light-dark(#17613c, #80dfb0) }
+[data-alert="WARNING"], [data-alert="CAUTION"] { --alert-color: light-dark(#814a00, #ffbe68) }
+[data-alert="DANGER"] { --alert-color: light-dark(#a21d26, #ff9999) }
+[data-alert="EXPERIMENTAL"] { --alert-color: light-dark(#693597, #d7aaff) }
+@media print {
+  blockquote[data-alert] { --alert-color: black; color: black; background: white }
+}
