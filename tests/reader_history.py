@@ -117,6 +117,42 @@ try:
     active("#details")
     request(session + "/back", {})
     active("#second")
+    # A short tail leaves several headings below the activation line.
+    short = Path("short.html").resolve().as_uri()
+    request(session + "/url", {"url": short})
+    active("#one")
+    execute("window.scrollTo(0,document.documentElement.scrollHeight)")
+    active("#five")
+    execute("window.scrollTo(0,0)")
+    active("#one")
+    # Several terminal fragments share one physical scroll position.
+    for fragment in ("#lookup-12", "#details"):
+        request(session + "/url", {"url": url + fragment})
+        active(fragment)
+    request(session + "/back", {})
+    active("#lookup-12")
+    request(session + "/forward", {})
+    active("#details")
+    execute("window.scrollTo(0,0)")
+    active("#second")
+    execute("""const rail = document.querySelector('.page-rail');
+      rail.open = true;
+      rail.style.maxHeight = '150px';
+      window.scrollTo(0,document.documentElement.scrollHeight)""")
+    active("#details")
+    assert execute("""const rail = document.querySelector('.page-rail');
+      const item = rail.querySelector('[aria-current]').getBoundingClientRect();
+      return rail.scrollTop > 0 && item.bottom <= rail.getBoundingClientRect().bottom + 1 &&
+        document.querySelectorAll('.outline [aria-current]').length === 1 &&
+        scrollY + innerHeight >= document.documentElement.scrollHeight - 1""")
+    execute("document.querySelector('.page-rail').style.maxHeight = ''; window.scrollTo(0,0)")
+    active("#second")
+    # The page has no scroll range when only a few headings remain.
+    execute("""document.querySelector('main').style.cssText='height:100px;overflow:hidden';
+      document.querySelector('.page-rail').open=false;
+      document.querySelector('.chapters-rail').open=false;""")
+    active("#second")
+    request(session + "/refresh", {})
     follow(url)
     request(session + "/goog/cdp/execute", {
         "cmd": "Emulation.setEmulatedMedia", "params": {"media": "print"}})

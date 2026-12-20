@@ -111,31 +111,63 @@
     link => [link, document.getElementById(link.getAttribute('href').slice(1))])
     .filter(([, heading]) => heading);
   if (sections.length) {
-    let current;
-    function mark(link) {
-      if (current === link) return;
-      current?.removeAttribute('aria-current');
-      link.setAttribute('aria-current', 'location');
-      current = link;
+    const outline = sections[0][0].closest('.outline');
+    const rail = outline.closest('.page-rail') || outline;
+    let current, requested, requestedY;
+    function reveal() {
+      if (!current || !current.getClientRects().length || rail.scrollHeight <= rail.clientHeight) return;
+      const box = rail.getBoundingClientRect();
+      const item = current.getBoundingClientRect();
+      // Scroll only the rail. scrollIntoView could move the article too.
+      if (item.top < box.top) rail.scrollTop += item.top - box.top;
+      else if (item.bottom > box.bottom) rail.scrollTop += item.bottom - box.bottom;
     }
     function update() {
-      const target = document.querySelector('main :target');
+      const page = document.scrollingElement;
+      const limit = page.scrollHeight - page.clientHeight;
       let active = sections[0][0];
-      for (const [link, heading] of sections) {
-        const top = heading.getBoundingClientRect().top;
-        if (heading === target && top >= 0 && top < innerHeight) {
-          active = link;
-          break;
+      if (requested && scrollY === requestedY) {
+        active = requested;
+      } else if (limit > 1 && scrollY >= limit - 1) {
+        // Short final sections can never reach the usual activation line.
+        active = sections[sections.length - 1][0];
+      } else {
+        for (const [link, heading] of sections) {
+          if (heading.getBoundingClientRect().top <= 24) active = link;
         }
-        if (top <= 24) active = link;
       }
-      mark(active);
+      if (current !== active) {
+        current?.removeAttribute('aria-current');
+        active.setAttribute('aria-current', 'location');
+        current = active;
+        reveal();
+      }
     }
-    addEventListener('hashchange', update);
-    addEventListener('pageshow', update);
-    addEventListener('resize', update);
-    addEventListener('scroll', update, {passive: true});
-    update();
+    function navigate() {
+      const target = document.querySelector('main :target');
+      const bounds = target?.getBoundingClientRect();
+      requested = bounds && bounds.top >= 0 && bounds.top < innerHeight
+        ? sections.find(([, heading]) => heading === target)?.[0] : null;
+      requestedY = scrollY;
+      update();
+    }
+    function layout() {
+      update();
+      reveal();
+    }
+    addEventListener('hashchange', navigate);
+    addEventListener('pageshow', navigate);
+    addEventListener('resize', layout);
+    addEventListener('scroll', () => {
+      if (scrollY !== requestedY) requested = null;
+      update();
+    }, {passive: true});
+    rail.addEventListener('toggle', reveal);
+    const observer = new ResizeObserver(layout);
+    observer.observe(document.querySelector('main'));
+    observer.observe(outline);
+    document.fonts.ready.then(layout);
+    navigate();
   }
 
   // Keep the original code text intact, even for HTML examples.
@@ -154,8 +186,9 @@
     code.append(source.slice(cursor));
 
     const pre = code.parentElement;
-    const block = document.createElement('div');
-    block.className = 'code-block';
+    const listing = pre.closest('figure.listing');
+    const block = listing || document.createElement('div');
+    block.classList.add('code-block');
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = 'Copy';
@@ -189,8 +222,12 @@
       clearTimeout(reset);
       reset = setTimeout(() => { button.textContent = 'Copy'; }, 2000);
     });
-    pre.replaceWith(block);
-    block.append(button, pre);
+    if (listing) {
+      listing.querySelector('figcaption').append(button);
+    } else {
+      pre.replaceWith(block);
+      block.append(button, pre);
+    }
   }
 })();
 

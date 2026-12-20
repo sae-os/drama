@@ -58,3 +58,13 @@ Start a quote with an uppercase marker on its own line.
 > Rebuilding replaces generated pages. Keep original work outside the output directory.
 
 The other labels are NOTE, TIP, IMPORTANT, WARNING and CAUTION.
+
+The reader displays familiar names such as Shell for sh and Bash for bash.
+A listing keeps its label, caption and Copy button together while long
+lines scroll underneath. The clipboard contains only the code.
+
+Callout labels stay visible in print and without JavaScript. A triangle
+marks a warning and an octagon marks danger. Explain the consequence
+and how to avoid it in the first sentence. The icons come from
+[Lucide](https://lucide.dev/license). The generated stylesheet includes
+the Lucide and Feather notices so the icons work offline.

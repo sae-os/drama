@@ -43,8 +43,13 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'data-alert="DANGER"' not in html and "[!UNKNOWN]" in html
     assert "</blockquote><p>After" in html
 
+    for token, label in (("sh", "Shell"), ("bash", "Bash"), ("rust", "Rust"),
+                         ("haskell", "Haskell"), ("odd-lang", "odd-lang")):
+        html = render(f"~~~{token}\nexample\n~~~\n")
+        assert f'<figcaption><span class="language">{label}</span></figcaption>' in html
+        assert "<pre><code>example\n</code></pre>" in html
     html = render(fixture)
-    assert '<span class="language">toml</span>book.toml</figcaption>' in html
+    assert '<span class="language">TOML</span>book.toml</figcaption>' in html
     assert 'book.toml' in index.read_text()
     assert run("test").count("sh,test") == 1
     html = render('> ```odd-lang caption="例 <img> & **literal**"\n> x\n> ```\n\n'
@@ -53,7 +58,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "<figcaption>plain</figcaption>" in html
     assert html.count('<figure class="listing">') == html.count("</figure>") == 3
     assert "<pre><code>z\n</code></pre>" in html
-    assert 'class="language">c++' in html
+    assert 'class="language">C++' in html
     for info in ('sh caption=""', 'sh caption="a" caption="b"', 'sh caption="bad',
                  'caption=oops', 'sh,test caption="x"', 'mermaid caption="x"'):
         chapter.write_text(f"# X\n~~~{info}\ntouch sentinel\n~~~\n")
@@ -121,3 +126,11 @@ with tempfile.TemporaryDirectory() as tmp:
     template.write_text(slots + "{{metadata}}")
     for command in ("check", "build"):
         run(command, ok=False)
+
+    # Every distributed stylesheet carries the original notices and icons.
+    import base64
+    vendor = Path("vendor/lucide")
+    css = (index.parent / "reader.css").read_text()
+    assert (vendor / "NOTICE").read_text() in css
+    for icon in vendor.glob("*.svg"):
+        assert base64.b64encode(icon.read_bytes()).decode() in css

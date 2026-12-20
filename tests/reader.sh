@@ -100,6 +100,12 @@ printf '\n[reader]\nlayout="wiki"\nsection-numbering="on"\nsource-metadata="on"\
 cp themed/sub/chapter.html custom.html
 mv skin/page.html skin/unused
 mv skin/theme.js skin/unused-js
+echo '- [Short](sub/short.md)' >>src/SUMMARY.md
+{
+    echo '# One'
+    for i in $(seq 1 60); do printf '\nText %s\n' "$i"; done
+    printf '\n## Two\n## Three\n## Four\n## Five\n'
+} >src/sub/short.md
 echo '## Details' >>src/sub/chapter.md
 "$drama" build
 cd themed/sub
@@ -128,6 +134,13 @@ addEventListener('load', () => {
     check(get('figcaption').textContent.includes('example.adb') && get('[data-alert="DANGER"]'));
     const wide = get('main figure:last-of-type pre');
     if (width === 360) check(wide.scrollWidth > wide.clientWidth);
+    const caption = get('main figure:last-of-type figcaption');
+    check(caption.querySelector('.language').textContent === 'Shell');
+    check(!!caption.querySelector('button') === scripted);
+    check(caption.getBoundingClientRect().bottom <= wide.getBoundingClientRect().top + 1);
+    const initial = caption.getBoundingClientRect().left;
+    wide.scrollLeft = 90;
+    check(caption.getBoundingClientRect().left === initial);
     const panel = get('#appearance');
     if (panel) {
       check(panel.hidden !== scripted);

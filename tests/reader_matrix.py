@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 from threading import Thread
 import time
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 cli = Path("core/bin/drama").resolve()
@@ -39,7 +40,10 @@ def exercise(browser, base, sites):
                 return json.load(response)["value"]
 
     def js(script, *args):
-        return request(session + "/execute/sync", {"script": script, "args": args})
+        try:
+            return request(session + "/execute/sync", {"script": script, "args": args})
+        except HTTPError as error:
+            raise AssertionError(json.load(error)["value"]["message"]) from error
 
     if browser == "firefox":
         command = ["geckodriver", "--port", str(port)]
@@ -83,9 +87,37 @@ def exercise(browser, base, sites):
                     panel.open=true;
                     get('#appearance input[value=large]').click();
                   }
+                  if (arguments[1]) {
+                    const labels = [...d.querySelectorAll('[data-alert] > .alert')];
+                    if (labels.length !== 7) throw Error('missing alerts');
+                    const masks = labels.map(el=>w.getComputedStyle(el,'::before').maskImage);
+                    if (new Set(masks).size !== 7 || masks.some(m=>!m.includes('data:image/svg+xml')))
+                      throw Error('missing or duplicate callout icon');
+                    const ctx = d.createElement('canvas').getContext('2d');
+                    function luminance(color) {
+                      ctx.fillStyle = color;
+                      ctx.fillRect(0,0,1,1);
+                      const [r,g,b] = Array.from(ctx.getImageData(0,0,1,1).data, byte=>{
+                        const c=byte/255;
+                        return c<=.04045 ? c/12.92 : ((c+.055)/1.055)**2.4;
+                      });
+                      return .2126*r + .7152*g + .0722*b + .05;
+                    }
+                    for (const mode of ['dark','black','light','system']) {
+                      d.documentElement.dataset.palette=mode;
+                      d.documentElement.style.setProperty('--accent','#ff00ff');
+                      for (const el of labels) {
+                        const ink=w.getComputedStyle(el).color;
+                        const a=luminance(ink);
+                        const b=luminance(w.getComputedStyle(el.parentNode).backgroundColor);
+                        if (Math.max(a,b)/Math.min(a,b)<4.5 || ink==='rgb(255, 0, 255)')
+                          throw Error(mode+' '+el.textContent+' contrast');
+                      }
+                    }
+                  }
                   return [w.innerWidth,d.documentElement.scrollWidth<=d.documentElement.clientWidth,found,
                     w.performance.getEntriesByType('resource').every(r=>r.name.startsWith(location.origin+'/'))];
-                """, "KCONFIG_SEED" if name == "consumer" else "needle")
+                """, "KCONFIG_SEED" if name == "consumer" else "needle", name != "consumer")
                 assert result == [width, True, True, True], (browser, name, width, result)
             print(name, "passed", flush=True)
     finally:
@@ -106,6 +138,9 @@ with tempfile.TemporaryDirectory() as tmp:
         work.mkdir()
         subprocess.run([cli, "init"], cwd=work, check=True)
         (work / "src/introduction.md").write_text("# Needle\n\n~~~sh\n" + "a"*200 + "\n~~~\n")
+        with (work / "src/introduction.md").open("a") as chapter:
+            for kind in ("NOTE", "WARNING", "TIP", "CAUTION", "DANGER", "IMPORTANT", "EXPERIMENTAL"):
+                chapter.write(f"\n> [!{kind}]\n> Body\n")
         with (work / "book.toml").open("a") as config:
             if name == "wiki":
                 config.write('\n[reader]\nlayout="wiki"\n')
