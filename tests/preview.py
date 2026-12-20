@@ -153,6 +153,9 @@ with tempfile.TemporaryDirectory() as tmp:
             config.write_text(base + '[reader]\nlayout="wiki"\n')
             reload()
             assert b"wiki-layout" in request("/")[2]
+            config.write_text(base + '[reader]\nupdated="2025-02-29"\n')
+            quiet()
+            assert b"wiki-layout" in request("/")[2]
             config.write_text(base + '[reader]\nlayout="broken"\n')
             quiet()
             assert b"wiki-layout" in request("/")[2]

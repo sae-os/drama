@@ -271,13 +271,35 @@ package body Books is
          Put (Output, "</main>");
       end Article;
 
-      procedure Tools is
-         Branch : constant String := Web_Links.Encode (To_String (Config.Branch));
-         Revision : constant String := To_String (Config.Revision);
-         Source : constant String := "/" & Web_Links.Encode
-           ((if Config.Prefix = "" then "" else To_String (Config.Prefix) & "/")
-            & To_String (Config.Source & "/" & Current.Source));
+      Branch : constant String := Web_Links.Encode (To_String (Config.Branch));
+      Revision : constant String := To_String (Config.Revision);
+      Source : constant String := "/" & Web_Links.Encode
+        ((if Config.Prefix = "" then "" else To_String (Config.Prefix) & "/")
+         & To_String (Config.Source & "/" & Current.Source));
+      function Pinned_Path return String is ("blob/" & Revision & Source);
 
+      procedure Metadata is
+         Date : constant String := To_String (Config.Updated);
+      begin
+         if Date = "" and Revision = "" then
+            return;
+         end if;
+         Put (Output, "<p class=""source-metadata"">");
+         if Date /= "" then
+            Put (Output, "Edition <time datetime=""" & Date & """>" & Date & "</time>");
+         end if;
+         if Revision /= "" then
+            if Date /= "" then
+               Put (Output, " &middot; ");
+            end if;
+            Put (Output, "Revision <a href=""");
+            Text (To_String (Config.Repository) & "/" & Pinned_Path);
+            Put (Output, """ title=""" & Revision & """>" & Revision (1 .. 12) & "</a>");
+         end if;
+         Put (Output, "</p>");
+      end Metadata;
+
+      procedure Tools is
          procedure Action (Label, Path : String) is
          begin
             Put (Output, "<li><a href=""");
@@ -297,7 +319,7 @@ package body Books is
             Action ("View history", "commits/" & Branch & Source);
          end if;
          if Revision /= "" then
-            Action ("Permanent source link", "blob/" & Revision & Source);
+            Action ("Permanent source link", Pinned_Path);
          end if;
          Action ("Report issue", "issues/new");
          Put (Output, "</ul></nav>");
@@ -388,6 +410,7 @@ package body Books is
             when Templates.Article => Article;
             when Templates.Breadcrumbs => Breadcrumbs;
             when Templates.Outline => Outline;
+            when Templates.Metadata => Metadata;
             when Templates.Tools => Tools;
             when Templates.Footer =>
                Put (Output, "<footer>");
@@ -401,7 +424,9 @@ package body Books is
    function Layout_For (Config : Settings.Config) return Templates.Lists.Vector is
    begin
       Publication.Theme_Files (To_String (Config.Theme_Dir), To_String (Config.Source));
-      return Templates.Load (To_String (Config.Theme_Dir), Config.Layout = "wiki", Config.Footer /= "");
+      return Templates.Load (To_String (Config.Theme_Dir), Config.Layout = "wiki",
+                             Config.Footer /= "", Config.Source_Metadata and then
+                               (Config.Updated /= "" or Config.Revision /= ""));
    end Layout_For;
 
    procedure Build is

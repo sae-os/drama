@@ -147,3 +147,5 @@ blockquote[data-alert] {
 .listing .language { color: var(--accent); margin-right: .8em; font-family: monospace }
 .listing pre { margin-top: .35rem }
 .section-number { font-weight: normal; font-variant-numeric: tabular-nums; margin-inline-end: .25em; }
+.layout > .reading { min-width: 0 }
+.source-metadata { font-size: .875rem; margin-block: 2rem; overflow-wrap: anywhere }

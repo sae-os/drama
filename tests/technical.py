@@ -79,3 +79,45 @@ with tempfile.TemporaryDirectory() as tmp:
     for setting in ('"bad"', '"on"\nsection-numbering = "off"'):
         config.write_text(wiki + "section-numbering = " + setting + "\n")
         run("check", ok=False)
+
+    revision = "0123456789abcdef" * 2 + "01234567"
+    repository = ('[repository]\nurl="https://github.com/a/b"\nprefix="my docs"\n'
+                  f'revision="{revision}"\n')
+    enable = '[reader]\nsource-metadata="on"\n'
+    date = 'updated="2000-02-29"\n'
+    for fields in ("", date, repository, date + repository):
+        config.write_text(base + enable + fields)
+        html = render("# Page\n")
+        assert ('class="source-metadata"' in html) == bool(fields)
+        assert ('Edition <time datetime="2000-02-29">' in html) == (date in fields)
+        assert (f'title="{revision}">{revision[:12]}</a>' in html) == (repository in fields)
+    assert f'/blob/{revision}/my%20docs/src/introduction.md' in html
+    saved = index.read_bytes()
+    import os
+    import shutil
+    other = root / "other"
+    shutil.copytree(src, other / "src")
+    shutil.copy(config, other)
+    os.utime(other / "src/introduction.md", (1000, 1000))
+    subprocess.run([cli, "build"], cwd=other, env=dict(os.environ, TZ="UTC+9"), check=True)
+    assert (other / "book/index.html").read_bytes() == page.read_bytes()
+    config.write_text(base + "[reader]\n" + date + repository)
+    assert "source-metadata" not in render("# Page\n")
+    assert index.read_bytes() == saved
+    for bad in ("1900-02-29", "0000-01-01", "2024-04-31", "2024-1-1", "2025-13-00", "x"):
+        config.write_text(base + enable + f'updated="{bad}"\n')
+        for command in ("check", "build"):
+            assert "YYYY-MM-DD" in run(command, ok=False)
+    for bad in (date * 2, 'source-metadata="off"\n', 'updated="2024-02-29"\nupdated="2024-03-01"\n'):
+        config.write_text(base + enable + bad)
+        run("check", ok=False)
+    skin = root / "skin"
+    skin.mkdir()
+    template = skin / "page.html"
+    slots = "{{title}}{{assets}}{{header}}{{navigation}}{{article}}{{metadata}}"
+    template.write_text(slots)
+    config.write_text(base + '[reader]\n' + date + '[theme]\ndirectory="skin"\n')
+    assert "source-metadata" in render("# Custom\n")
+    template.write_text(slots + "{{metadata}}")
+    for command in ("check", "build"):
+        run(command, ok=False)
