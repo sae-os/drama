@@ -32,3 +32,21 @@ with tempfile.TemporaryDirectory() as directory:
         assert index.read_bytes() == original
     build('palette="invalid"', False)
     build('palette="light"\npalette="dark"', False)
+
+    panel = '<details id="appearance" hidden>'
+    book = build()
+    assert panel in book.split("</header>")[0]
+    assert panel in (root / "book/introduction.html").read_text()
+    wiki = build('layout="wiki"')
+    assert wiki.count(panel) == 1 and panel in wiki.split('class="page-rail"')[1]
+    skin = root / "skin"
+    skin.mkdir()
+    template = skin / "page.html"
+    settings = '[theme]\ndirectory="skin"'
+    slots = "{{title}}{{assets}}{{header}}{{navigation}}{{article}}"
+    template.write_text(slots)
+    assert panel not in build(settings)
+    template.write_text(slots + "{{appearance}}")
+    assert build(settings).count(panel) == 1
+    template.write_text(slots + "{{appearance}}" * 2)
+    build(settings, False)

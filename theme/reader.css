@@ -7,7 +7,7 @@
   --wash: light-dark(#efefe9, #232d30);
   --accent: light-dark(#00675d, #78dfc4);
   --warm: light-dark(#9c4026, #ffab85);
-  font: 17px/1.65 system-ui, sans-serif;
+  font: 106.25%/1.65 system-ui, sans-serif;
   color: var(--ink);
   background: var(--paper);
 }
@@ -100,7 +100,7 @@ body.wiki { max-width: 108rem; padding-inline: 3vw }
 .wiki-layout > details[open] { width: clamp(13rem, 18vw, 19rem) }
 .chapters-rail { grid-area: chapters }
 .page-rail { grid-area: tools }
-.page-rail:not(:has(nav)) { display: none }
+.page-rail:not(:has(nav, #appearance:not([hidden]))) { display: none }
 .wiki-layout > details nav { position: static; max-height: none; padding: .6rem 0 0 }
 .wiki-layout .reading { grid-area: reading; min-width: 0; overflow-wrap: anywhere }
 .wiki-layout main { max-width: 75ch; padding-top: 1rem }
@@ -151,3 +151,24 @@ blockquote[data-alert] {
 .section-number { font-weight: normal; font-variant-numeric: tabular-nums; margin-inline-end: .25em; }
 .layout > .reading { min-width: 0 }
 .source-metadata { font-size: .875rem; margin-block: 2rem; overflow-wrap: anywhere }
+
+#appearance { font-size: .9rem; max-width: 100%; min-width: 0 }
+#appearance fieldset { border: none; border-top: 1px solid var(--line); margin: .7rem 0; padding: .25rem; min-width: 0 }
+#appearance legend { font-weight: bold }
+#appearance label { display: block; cursor: pointer; padding-block: .15rem }
+#appearance input { vertical-align: middle; margin-inline: .25rem .45rem }
+#appearance input:focus-visible { outline-offset: 1px }
+header #appearance[open] { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: .5rem }
+header #appearance summary { width: 100% }
+@media screen {
+  [data-size="small"] main { font-size: .88235rem }
+  [data-size="large"] main { font-size: 1.17647rem }
+  [data-size]:not([data-size="standard"]) main h1 { font-size: clamp(2em,5vw,3em) }
+  [data-size]:not([data-size="standard"]) main h2 { font-size: 1.8em }
+  [data-size]:not([data-size="standard"]) main :is(pre,code) { font-size: .9em }
+  [data-size]:not([data-size="standard"]) main pre code { font-size: inherit }
+  [data-width="wide"] body { max-width: 100rem }
+  [data-width="wide"] body.wiki { max-width: 124rem }
+  [data-width="wide"] main { max-width: none }
+}
+@media print { #appearance { display: none } }

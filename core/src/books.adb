@@ -216,6 +216,11 @@ package body Books is
          end if;
       end Assets;
 
+      procedure Appearance is
+      begin
+         Put (Output, "<details id=""appearance"" hidden><summary>Appearance</summary></details>");
+      end Appearance;
+
       procedure Header is
       begin
          Put_Line (Output, "<a class=""skip"" href=""#drama-main"">Skip to content</a>");
@@ -233,6 +238,9 @@ package body Books is
             Put (Output, """>");
             Text (To_String (Config.Header_Label));
             Put (Output, "</a>");
+         end if;
+         if Config.Layout = "book" and then not Has ("page.html") then
+            Appearance;
          end if;
          Put_Line (Output, "</header>");
       end Header;
@@ -412,6 +420,7 @@ package body Books is
             when Templates.Article => Article;
             when Templates.Breadcrumbs => Breadcrumbs;
             when Templates.Outline => Outline;
+            when Templates.Appearance => Appearance;
             when Templates.Metadata => Metadata;
             when Templates.Tools => Tools;
             when Templates.Footer =>
