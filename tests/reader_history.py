@@ -70,6 +70,14 @@ try:
     request(session + "/back", {})
     active("#second")
     follow(url)
+    request(session + "/goog/cdp/execute", {
+        "cmd": "Emulation.setEmulatedMedia", "params": {"media": "print"}})
+    assert request(session + "/execute/sync", {
+        "script": """return matchMedia("print").matches &&
+          ["figcaption", ".alert", ".section-number", ".source-metadata"].every(
+            s => document.querySelector(s).getClientRects().length > 0);""", "args": []})
+    request(session + "/goog/cdp/execute", {
+        "cmd": "Emulation.setEmulatedMedia", "params": {"media": "screen"}})
     site = tempfile.TemporaryDirectory()
     shutil.copytree(Path.cwd().parent, Path(site.name) / "themed")
     handler = partial(SimpleHTTPRequestHandler, directory=site.name)

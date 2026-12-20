@@ -15,6 +15,7 @@ printf '# Second\n\n~~~ada caption="example.adb"\nprocedure Example\n\t-- café\
 for i in $(seq 1 12); do
   printf '\n## Lookup %s\n\n~~~\ngetpgrp() <img onerror=alert(1)>\n~~~\n' "$i" >>src/sub/chapter.md
 done
+printf '\n> [!DANGER]\n> Test only.\n\n~~~sh\n%0200d\n~~~\n' 1 >>src/sub/chapter.md
 cp "$fixture" src/introduction.md
 cat >> src/introduction.md <<'MD'
 
@@ -25,6 +26,7 @@ Sum \(\sum_{i=1}^{n} a_{i}\).
 \]
 MD
 "$drama" build
+cp book/sub/chapter.html plain.html
 cd book/sub
 sed 's@<head>@<head><meta http-equiv="Content-Security-Policy" content="script-src \x27none\x27">@' chapter.html > static.html
 cat >> chapter.html <<'JS'
@@ -94,7 +96,8 @@ grep -q 'data-theme="ready"' theme.dom
 
 # Exercise exact CSS viewport widths even when the browser enforces a minimum
 # window size. The outer document checks both normal and script-free readers.
-printf '\n[reader]\nlayout="wiki"\n' >>book.toml
+printf '\n[reader]\nlayout="wiki"\nsection-numbering="on"\nsource-metadata="on"\nupdated="2024-02-29"\n' >>book.toml
+cp themed/sub/chapter.html custom.html
 mv skin/page.html skin/unused
 mv skin/theme.js skin/unused-js
 echo '## Details' >>src/sub/chapter.md
@@ -103,11 +106,14 @@ cd themed/sub
 python3 - <<'PY'
 from pathlib import Path
 from html import escape
-page = Path("chapter.html").read_text()
-static = page.replace("<head>", """<head><meta http-equiv="Content-Security-Policy" content="script-src 'none'">""")
-Path("widths.html").write_text("".join(
-    f'<iframe width="{width}" height="600" srcdoc="{escape(doc)}"></iframe>'
-    for width in (360, 768, 1440) for doc in (page, static)))
+frames = []
+for path in ("chapter.html", "../../custom.html", "../../plain.html"):
+    page = Path(path).read_text()
+    static = page.replace("<head>", """<head><meta http-equiv="Content-Security-Policy" content="script-src 'none'">""")
+    for width in (360, 768, 1440):
+        for doc in (page, static):
+            frames.append(f'<iframe width="{width}" height="600" srcdoc="{escape(doc)}"></iframe>')
+Path("widths.html").write_text("".join(frames))
 PY
 cat >>widths.html <<'JS'
 <script>
@@ -119,6 +125,11 @@ addEventListener('load', () => {
     const width = Number(frame.width), scripted = i % 2 === 0;
     const check = value => { if (!value) throw Error('frame ' + i); };
     check(win.innerWidth === width && doc.documentElement.scrollWidth <= width);
+    check(get('figcaption').textContent.includes('example.adb') && get('[data-alert="DANGER"]'));
+    const wide = get('main figure:last-of-type pre');
+    if (width === 360) check(wide.scrollWidth > wide.clientWidth);
+    if (!left) continue;
+    check(get('#second .section-number').textContent === '1' && get('.source-metadata time'));
     check(get('.chapters a[rel=prev]') && get('main #details'));
     check(left.open === (!scripted || width > 736));
     check(right.open === (!scripted || width > 1152));

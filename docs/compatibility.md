@@ -142,7 +142,7 @@ Use `~~removed~~`, `- [x] done`, `[label][key]`, bare HTTP(S) URLs and
 angle-bracket email links. Link definitions take one line. Titles are ignored.
 Footnotes support a named reference, a definition and indented paragraphs.
 Definitions appear where written. Alert markers include NOTE, TIP, IMPORTANT,
-WARNING and CAUTION. These are selected extensions, not full dialect support.
+WARNING, CAUTION, DANGER and EXPERIMENTAL. These are selected extensions, not full dialect support.
 
 DRAMA accepts exact lowercase tags for `sub`, `sup`, `kbd`, `mark` and `br`
 without attributes. Put `<details>`, a single-line `<summary>…</summary>`
@@ -205,3 +205,10 @@ Intl.Segmenter, complex Unicode matches may appear without a highlight.
 
 Node.js runs the ranking tests in the development shell. Generated books
 and the Ada CLI do not need it. See the [local benchmark](search-benchmark.md).
+
+### Code listing markup
+
+A simple language label or explicit caption adds a figure and figcaption
+around the existing preformatted block. This changes the Ruby and C
+examples in CommonMark (142 and 161) and GFM (112 and 131). The code
+remains unchanged. See [Technical guides](../manual/src/technical.md).

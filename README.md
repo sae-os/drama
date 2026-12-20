@@ -6,6 +6,9 @@ DRAMA turns Markdown chapters into static HTML pages. The Ada 2022
 core builds books independently of Erlang. An optional Gleam server
 provides a local preview.
 
+See [Technical guides](manual/src/technical.md) for captioned examples, callouts,
+section numbering and pinned source links.
+
 ## Build your first book
 
 From the repository root on x86-64 Linux with Nix flakes enabled, run

@@ -61,7 +61,9 @@ Use each required slot exactly once on a single line. Place `{{title}}`
 inside the title element and `{{assets}}` in the head. Put `{{header}}`,
 `{{navigation}}` and `{{article}}` in the body. These include the skip link,
 search controls, chapter links and main element. Optional `{{outline}}`
-lists heading links and `{{footer}}` prints the book title. Unknown,
+lists heading links. Place `{{metadata}}` after `{{article}}` to show the edition
+and pinned revision even when the built-in source line is off. The separate
+`{{footer}}` slot prints the configured footer or book title. Unknown,
 duplicate or unfinished slots stop the build.
 
 Only use trusted themes. DRAMA escapes book text and inserts rendered
