@@ -39,6 +39,7 @@ test: build
 	sh tests/themes.sh
 	python3 tests/navigation.py
 	python3 tests/technical.py
+	python3 tests/publication.py
 	python3 tests/preferences.py
 	python3 tests/search.py
 	node tests/search.js
