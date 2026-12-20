@@ -1,7 +1,7 @@
 (() => {
   const search = document.querySelector('#search input');
   const results = document.querySelector('#results');
-  const root = document.querySelector('header > a').href;
+  const root = document.querySelector('header > .home').href;
   search.parentElement.hidden = false;
   search.addEventListener('input', () => {
     results.replaceChildren();
@@ -22,6 +22,9 @@
   });
   document.addEventListener('keydown', event => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.target instanceof Element && event.target !== search &&
+        (event.target.isContentEditable ||
+         event.target.closest('input,textarea,select,button,summary,[role="textbox"]'))) return;
     if (event.key === 'Escape') {
       results.replaceChildren();
       search.value = '';
@@ -33,9 +36,47 @@
       search.focus();
     } else if (!window.getSelection().toString()) {
       const rel = {ArrowLeft: 'prev', ArrowRight: 'next'}[event.key];
-      if (rel) document.querySelector('nav a[rel="' + rel + '"]')?.click();
+      if (rel) document.querySelector('.chapters a[rel="' + rel + '"]')?.click();
     }
   });
+
+  // Disclosures stay operable without JavaScript. Set the initial compact
+  // state once, then leave the reader's choices alone across resizes.
+  for (const [selector, width] of [['.chapters-rail', 46], ['.page-rail', 72]]) {
+    const rail = document.querySelector('.wiki-layout > ' + selector);
+    if (rail && matchMedia('(max-width: ' + width + 'rem)').matches) rail.open = false;
+  }
+
+  const sections = Array.from(document.querySelectorAll('.outline a[href^="#"]'),
+    link => [link, document.getElementById(link.getAttribute('href').slice(1))])
+    .filter(([, heading]) => heading);
+  if (sections.length) {
+    let current;
+    function mark(link) {
+      if (current === link) return;
+      current?.removeAttribute('aria-current');
+      link.setAttribute('aria-current', 'location');
+      current = link;
+    }
+    function update() {
+      const target = document.querySelector('main :target');
+      let active = sections[0][0];
+      for (const [link, heading] of sections) {
+        const top = heading.getBoundingClientRect().top;
+        if (heading === target && top >= 0 && top < innerHeight) {
+          active = link;
+          break;
+        }
+        if (top <= 24) active = link;
+      }
+      mark(active);
+    }
+    addEventListener('hashchange', update);
+    addEventListener('pageshow', update);
+    addEventListener('resize', update);
+    addEventListener('scroll', update, {passive: true});
+    update();
+  }
 
   // Keep the original code text intact, even for HTML examples.
   const tokens = /"(?:\\.|[^"\\])*"|\b(?:function|procedure|return|begin|end|if|then|else|loop|for|while|var|let|const|pub|fn|import|with|use|type|is|def|class|true|false|null|[0-9]+)\b/gi;

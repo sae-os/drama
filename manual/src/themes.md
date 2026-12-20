@@ -46,6 +46,8 @@ It does not parse CSS or verify URLs inside scripts or templates.
 
 ## Page template
 
+See [reader navigation](navigation.md) for the optional breadcrumbs and tools slots.
+
 ~~~html
 <!doctype html>
 <html><head><meta charset="utf-8">

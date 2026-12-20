@@ -41,6 +41,9 @@ Use the left and right arrow keys to change chapters. Press `/` to search
 across the book, Enter to open the first match and Escape to clear it.
 Reading and chapter links work with JavaScript disabled.
 
+For a wiki layout, add `layout = "wiki"` under `[reader]` in `book.toml`.
+See [reader navigation](manual/src/navigation.md) for breadcrumbs and GitHub links.
+
 See [local themes](manual/src/themes.md) for custom CSS, branding and HTML templates.
 
 ## Code examples

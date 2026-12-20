@@ -1,5 +1,6 @@
 """Offline navigation contracts for both aliases and nested chapters."""
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 
@@ -120,3 +121,16 @@ footer="A < B"
                 'header-link-url="https://me@example.org"'):
         config.write_text(base + "[reader]\n" + bad + "\n")
         assert "book.toml:" in run("check", False)
+
+    config.write_text(wiki + settings)
+    run("build")
+    replica = root / "replica"
+    shutil.copytree(src, replica / "src")
+    shutil.copyfile(config, replica / "book.toml")
+    subprocess.run([cli, "build"], cwd=replica, check=True)
+
+    def files(directory):
+        return {p.relative_to(directory): p.read_bytes()
+                for p in directory.rglob("*") if p.is_file()}
+
+    assert files(replica / "book") == files(root / "book")
