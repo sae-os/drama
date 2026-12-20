@@ -59,6 +59,7 @@ with tempfile.TemporaryDirectory() as directory:
     assert panel in book.split("</header>")[0]
     assert panel in (root / "book/introduction.html").read_text()
     wiki = build('layout="wiki"')
+    assert "<title>Introduction &mdash; " in wiki
     assert wiki.count(panel) == 1 and panel in wiki.split('class="page-rail"')[1]
     skin = root / "skin"
     skin.mkdir()
