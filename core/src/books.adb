@@ -69,10 +69,11 @@ package body Books is
          end loop;
       end Text;
 
+      Position : constant Location := Locate (Contents, Current);
+
       procedure Navigation is
          Depth : Natural := 0;
-         Previous, Following : Unbounded_String;
-         Seen, Started : Boolean := False;
+         Started : Boolean := False;
 
          procedure Link (Target, Label, Attributes : String) is
          begin
@@ -108,23 +109,16 @@ package body Books is
                when Chapter =>
                   Link (To_String (Node.Page), To_String (Node.Label),
                         (if Node = Current then "aria-current=""page"" " else ""));
-                  if Node = Current then
-                     Seen := True;
-                  elsif not Seen then
-                     Previous := Node.Page;
-                  elsif Following = "" then
-                     Following := Node.Page;
-                  end if;
             end case;
          end loop;
          for I in 0 .. Depth loop
             Put (Output, "</li></ul>");
          end loop;
-         if Previous /= "" then
-            Link (To_String (Previous), "Previous", "rel=""prev"" ");
+         if Position.Previous /= "" then
+            Link (To_String (Position.Previous), "Previous", "rel=""prev"" ");
          end if;
-         if Following /= "" then
-            Link (To_String (Following), "Next", "rel=""next"" ");
+         if Position.Following /= "" then
+            Link (To_String (Position.Following), "Next", "rel=""next"" ");
          end if;
          Put_Line (Output, "</nav>");
       end Navigation;

@@ -7,6 +7,36 @@ with Settings;
 package body Chapters is
    package Names is new Ada.Containers.Indefinite_Ordered_Sets (String);
 
+   function Locate (Contents : Lists.Vector; Current : Item) return Location is
+      Result : Location;
+      Found : Boolean := False;
+      Offset : Natural := 0;
+   begin
+      for Node of Contents loop
+         if Found then
+            if Node.Form = Chapter then
+               Result.Following := Node.Page;
+               exit;
+            end if;
+         elsif Node.Form = Part then
+            Result.Trail.Clear;
+            Result.Trail.Append (Node);
+            Offset := 1;
+         else
+            -- Summary depth determines ancestry independently of file names.
+            while Result.Trail.Last_Index > Offset + Node.Depth loop
+               Result.Trail.Delete_Last;
+            end loop;
+            Result.Trail.Append (Node);
+            Found := Node = Current;
+            if not Found and Node.Form = Chapter then
+               Result.Previous := Node.Page;
+            end if;
+         end if;
+      end loop;
+      return Result;
+   end Locate;
+
    function Page_Name (Source : String) return String is
       Slash : constant Natural := Index (Source, "/", Ada.Strings.Backward);
       Base : constant Natural := (if Slash = 0 then Source'First - 1 else Slash);
