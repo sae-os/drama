@@ -2,10 +2,12 @@
 -include_lib("kernel/include/file.hrl").
 -export([snapshot/1, build/2, publish/1, websocket/1]).
 
-% Only inspect the source tree and configuration. Byte hashes detect
+% Inspect configured source and theme roots. Byte hashes detect
 % same-size saves even on filesystems with one-second timestamps.
-snapshot(Source) ->
-    {scan(<<"book.toml">>), scan(Source)}.
+snapshot({Source, <<>>}) ->
+    {scan(<<"book.toml">>), scan(Source)};
+snapshot({Source, Theme}) ->
+    {scan(<<"book.toml">>), scan(Source), scan(Theme)}.
 
 scan(Path) ->
     case file:read_link_info(Path) of
@@ -37,8 +39,8 @@ collect(Port, Source, Acc) ->
         {Port, {data, Bytes}} -> collect(Port, Source, <<Acc/binary, Bytes/binary>>);
         {Port, {exit_status, Status}} ->
             case binary:split(Acc, <<"\n">>, [global]) of
-                [Src, Root, <<>>] when Status =:= 0 -> {published, Src, Root};
-                [Src, _, <<>>] -> {failed, Src};
+                [Src, Root, Theme, <<>>] when Status =:= 0 -> {published, {Src, Theme}, Root};
+                [Src, _, Theme, <<>>] -> {failed, {Src, Theme}};
                 _ -> {failed, Source}
             end
     end.

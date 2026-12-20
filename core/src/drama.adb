@@ -39,6 +39,7 @@ begin
          begin
             Put_Line (To_String (Config.Source));
             Put_Line (To_String (Config.Output));
+            Put_Line (To_String (Config.Theme_Dir));
             Flush;
          end;
       end if;

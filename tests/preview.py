@@ -115,6 +115,29 @@ with tempfile.TemporaryDirectory() as tmp:
             reload()
             assert request("/space%20name.png")[2] == b"updated"
             quiet()
+            skin = root / "skin"
+            skin.mkdir()
+            css = skin / "theme.css"
+            css.write_text("/* 1 */")
+            base = config.read_text()
+            config.write_text(base + '[theme]\ndirectory="skin"\n')
+            reload()
+            url = "/_drama/theme/theme.css"
+            assert request(url)[2] == b"/* 1 */"
+            css.write_text("/* 2 */")
+            reload()
+            assert request(url)[2] == b"/* 2 */"
+            template = skin / "page.html"
+            template.write_text("{{invalid}}")
+            quiet()
+            assert request(url)[2] == b"/* 2 */"
+            template.unlink()
+            reload()
+            config.write_text(base)
+            reload()
+            assert request(url)[0] == 404
+            css.write_text("/* 3 */")
+            quiet()
     finally:
         server.terminate()
         server.wait(timeout=8)

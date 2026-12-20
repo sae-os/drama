@@ -14,7 +14,7 @@ type Lookup {
 @external(erlang, "preview_otp", "listen")
 fn listen(
   handler: fn(Request, String, String) -> Nil,
-  watch: fn(String, String) -> fn() -> Nil,
+  watch: fn(String, #(String, String)) -> fn() -> Nil,
 ) -> Nil
 
 @external(erlang, "preview_watch", "websocket")

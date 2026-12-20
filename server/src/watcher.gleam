@@ -3,15 +3,15 @@
 type Snapshot
 
 type Build {
-  Published(String, String)
-  Failed(String)
+  Published(#(String, String), String)
+  Failed(#(String, String))
 }
 
 @external(erlang, "preview_watch", "snapshot")
-fn snapshot(source: String) -> Snapshot
+fn snapshot(source: #(String, String)) -> Snapshot
 
 @external(erlang, "preview_watch", "build")
-fn build(executable: String, source: String) -> Build
+fn build(executable: String, source: #(String, String)) -> Build
 
 @external(erlang, "preview_watch", "publish")
 fn publish(root: String) -> Nil
@@ -19,14 +19,14 @@ fn publish(root: String) -> Nil
 @external(erlang, "timer", "sleep")
 fn sleep(milliseconds: Int) -> Nil
 
-pub fn start(executable: String, source: String) -> fn() -> Nil {
+pub fn start(executable: String, source: #(String, String)) -> fn() -> Nil {
   let initial = snapshot(source)
   fn() { watch(executable, source, initial, False) }
 }
 
 fn watch(
   executable: String,
-  source: String,
+  source: #(String, String),
   previous: Snapshot,
   pending: Bool,
 ) -> Nil {
