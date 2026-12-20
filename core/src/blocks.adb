@@ -1,3 +1,4 @@
+with Ada.Characters.Handling;
 with Includes;
 with Ada.Strings.Fixed;
 with Ada.Text_IO; use Ada.Text_IO;
@@ -6,6 +7,24 @@ with Scanner; use Scanner;
 with Settings;
 
 package body Blocks is
+   function Language_Name (Token : String) return String is
+      Name : constant String := Ada.Characters.Handling.To_Lower (Token);
+   begin
+      if Name in "sh" | "shell" then return "Shell";
+      elsif Name = "bash" then return "Bash";
+      elsif Name = "ada" then return "Ada";
+      elsif Name = "rust" then return "Rust";
+      elsif Name = "haskell" then return "Haskell";
+      elsif Name in "py" | "python" then return "Python";
+      elsif Name in "js" | "javascript" then return "JavaScript";
+      elsif Name in "md" | "markdown" then return "Markdown";
+      elsif Name in "toml" | "json" | "yaml" | "html" | "css" | "c" | "c++" then
+         return Ada.Characters.Handling.To_Upper (Token);
+      else
+         return Token;
+      end if;
+   end Language_Name;
+
    function Read
      (Root, Chapter : String;
       On_Test : access procedure (Name : String; Line : Positive; Script : String) := null)
@@ -251,7 +270,7 @@ package body Blocks is
             Emit ("<figure class=""listing""><figcaption>");
             if Language /= "" then
                Emit ("<span class=""language"">");
-               Emit (Language, Literal);
+               Emit (Language_Name (Language), Literal);
                Emit ("</span>");
             end if;
             if Caption /= "" then

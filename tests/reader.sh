@@ -134,6 +134,13 @@ addEventListener('load', () => {
     check(get('figcaption').textContent.includes('example.adb') && get('[data-alert="DANGER"]'));
     const wide = get('main figure:last-of-type pre');
     if (width === 360) check(wide.scrollWidth > wide.clientWidth);
+    const caption = get('main figure:last-of-type figcaption');
+    check(caption.querySelector('.language').textContent === 'Shell');
+    check(!!caption.querySelector('button') === scripted);
+    check(caption.getBoundingClientRect().bottom <= wide.getBoundingClientRect().top + 1);
+    const initial = caption.getBoundingClientRect().left;
+    wide.scrollLeft = 90;
+    check(caption.getBoundingClientRect().left === initial);
     const panel = get('#appearance');
     if (panel) {
       check(panel.hidden !== scripted);

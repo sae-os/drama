@@ -186,8 +186,9 @@
     code.append(source.slice(cursor));
 
     const pre = code.parentElement;
-    const block = document.createElement('div');
-    block.className = 'code-block';
+    const listing = pre.closest('figure.listing');
+    const block = listing || document.createElement('div');
+    block.classList.add('code-block');
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = 'Copy';
@@ -221,8 +222,12 @@
       clearTimeout(reset);
       reset = setTimeout(() => { button.textContent = 'Copy'; }, 2000);
     });
-    pre.replaceWith(block);
-    block.append(button, pre);
+    if (listing) {
+      listing.querySelector('figcaption').append(button);
+    } else {
+      pre.replaceWith(block);
+      block.append(button, pre);
+    }
   }
 })();
 
