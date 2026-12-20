@@ -200,6 +200,8 @@ package body Books is
 
       procedure Assets is
       begin
+         Put_Line (Output, "<meta name=""drama-palette"" content="""
+                   & To_String (Config.Palette) & """>");
          Put_Line (Output, "<link rel=""stylesheet"" href=""" & Prefix & "reader.css"">");
          Put_Line (Output, "<script defer src=""" & Prefix & "index.js""></script>");
          if Has ("theme.css") then
@@ -213,6 +215,11 @@ package body Books is
             Put (Output, "<script defer src=""" & Prefix & "theme/theme.js""></script>");
          end if;
       end Assets;
+
+      procedure Appearance is
+      begin
+         Put (Output, "<details id=""appearance"" hidden><summary>Appearance</summary></details>");
+      end Appearance;
 
       procedure Header is
       begin
@@ -231,6 +238,9 @@ package body Books is
             Put (Output, """>");
             Text (To_String (Config.Header_Label));
             Put (Output, "</a>");
+         end if;
+         if Config.Layout = "book" and then not Has ("page.html") then
+            Appearance;
          end if;
          Put_Line (Output, "</header>");
       end Header;
@@ -410,6 +420,7 @@ package body Books is
             when Templates.Article => Article;
             when Templates.Breadcrumbs => Breadcrumbs;
             when Templates.Outline => Outline;
+            when Templates.Appearance => Appearance;
             when Templates.Metadata => Metadata;
             when Templates.Tools => Tools;
             when Templates.Footer =>

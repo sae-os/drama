@@ -128,6 +128,33 @@ addEventListener('load', () => {
     check(get('figcaption').textContent.includes('example.adb') && get('[data-alert="DANGER"]'));
     const wide = get('main figure:last-of-type pre');
     if (width === 360) check(wide.scrollWidth > wide.clientWidth);
+    const panel = get('#appearance');
+    if (panel) {
+      check(panel.hidden !== scripted);
+      if (scripted) {
+        const open = right?.open;
+        if (right) right.open = true;
+        panel.open = true;
+        const choose = value => get('#appearance input[value="' + value + '"]').click();
+        choose('black');
+        choose('large');
+        choose('wide');
+        check(win.getComputedStyle(doc.documentElement).backgroundColor === 'rgb(0, 0, 0)');
+        check(doc.documentElement.scrollWidth <= width);
+        check(win.getComputedStyle(get('main')).maxWidth === 'none');
+        check(parseFloat(win.getComputedStyle(get('main')).fontSize) > 19);
+        const color = get('#appearance input[type=color]');
+        color.value = '#ff8c42';
+        color.dispatchEvent(new win.Event('input'));
+        check(doc.documentElement.dataset.accent === 'custom');
+        choose('light');
+        check(!doc.documentElement.dataset.accent && get('#appearance [role=status]').textContent);
+        get('#appearance button:last-child').click();
+        check(doc.documentElement.dataset.palette === 'system');
+        panel.open = false;
+        if (right) right.open = open;
+      }
+    }
     if (!left) continue;
     check(get('#second .section-number').textContent === '1' && get('.source-metadata time'));
     check(get('.chapters a[rel=prev]') && get('main #details'));

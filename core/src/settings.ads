@@ -5,6 +5,7 @@ package Settings is
       Theme_Dir : Unbounded_String;
       Layout : Unbounded_String := To_Unbounded_String ("book");
       Section_Numbering : Boolean := False;
+      Palette : Unbounded_String := To_Unbounded_String ("system");
       Source_Metadata : Boolean := False;
       Updated : Unbounded_String;
       Header_Label, Header_URL, Footer : Unbounded_String;

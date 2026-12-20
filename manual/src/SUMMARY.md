@@ -5,6 +5,7 @@
 - [Local preview](preview.md)
 - [Local themes](themes.md)
 - [Reader navigation](navigation.md)
+- [Reader preferences](appearance.md)
 # Writing
 - [Chapters and includes](writing.md)
 - [Technical guides](technical.md)

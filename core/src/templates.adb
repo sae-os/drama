@@ -22,7 +22,7 @@ package body Templates is
         & "<details open class=""chapters-rail""><summary>Chapters</summary>{{navigation}}</details>"
         & "<div class=""reading"">{{breadcrumbs}}{{article}}"
         & (if Show_Metadata then "{{metadata}}" else "") & "</div>"
-        & "<details open class=""page-rail""><summary>On this page</summary>{{outline}}{{tools}}</details>"
+        & "<details open class=""page-rail""><summary>On this page</summary>{{outline}}{{tools}}{{appearance}}</details>"
         & "</div>";
 
       Path : constant String := Directory & "/page.html";

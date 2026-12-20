@@ -19,6 +19,44 @@ def request(path, data=None):
         return json.load(response)["value"]
 
 
+def execute(script):
+    return request(session + "/execute/sync", {"script": script, "args": []})
+
+
+def preferences(base):
+    request(session + "/url", {"url": base + "/themed/sub/chapter.html"})
+    execute("""
+      document.querySelector('.page-rail').open = true;
+      document.querySelector('#appearance summary').focus();
+    """)
+    request(session + "/actions", {"actions": [{
+        "type": "key", "id": "keyboard",
+        "actions": [{"type": op, "value": key} for key in ("\ue007", "\ue004")
+                    for op in ("keyDown", "keyUp")]}]})
+    assert execute("""return document.activeElement.name === 'palette' &&
+      getComputedStyle(document.activeElement).outlineStyle !== 'none'""")
+    execute("""document.querySelector('#appearance input[value=black]').click()""")
+    for path, expected in [("/themed/index.html", "black"), ("/other/index.html", "system"),
+                           ("/themed/introduction.html", "black")]:
+        request(session + "/url", {"url": base + path})
+        assert execute("return document.documentElement.dataset.palette") == expected
+    request(session + "/goog/cdp/execute", {
+        "cmd": "Emulation.setEmulatedMedia", "params": {"features": [
+            {"name": "prefers-reduced-motion", "value": "reduce"}]}})
+    # A 1280px window at 200% browser zoom has a 640 CSS pixel viewport.
+    request(session + "/goog/cdp/execute", {
+        "cmd": "Emulation.setDeviceMetricsOverride", "params": {
+            "width": 640, "height": 400, "deviceScaleFactor": 2, "mobile": False}})
+    assert execute("""
+        document.querySelector('.page-rail').open = true;
+        document.querySelector('#appearance').open = true;
+        return matchMedia('(prefers-reduced-motion: reduce)').matches &&
+          innerWidth === 640 && devicePixelRatio === 2 &&
+          document.documentElement.scrollWidth <= innerWidth""")
+    request(session + "/goog/cdp/execute", {
+        "cmd": "Emulation.clearDeviceMetricsOverride", "params": {}})
+
+
 def active(expected):
     for _ in range(50):
         value = request(session + "/execute/sync", {
@@ -72,6 +110,7 @@ try:
     follow(url)
     request(session + "/goog/cdp/execute", {
         "cmd": "Emulation.setEmulatedMedia", "params": {"media": "print"}})
+    assert execute("return getComputedStyle(document.querySelector('#appearance')).display === 'none'")
     assert request(session + "/execute/sync", {
         "script": """return matchMedia("print").matches &&
           ["figcaption", ".alert", ".section-number", ".source-metadata"].every(
@@ -80,10 +119,12 @@ try:
         "cmd": "Emulation.setEmulatedMedia", "params": {"media": "screen"}})
     site = tempfile.TemporaryDirectory()
     shutil.copytree(Path.cwd().parent, Path(site.name) / "themed")
+    shutil.copytree(Path.cwd().parent, Path(site.name) / "other")
     handler = partial(SimpleHTTPRequestHandler, directory=site.name)
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
         Thread(target=server.serve_forever, daemon=True).start()
         try:
+            preferences(f"http://127.0.0.1:{server.server_port}")
             follow(f"http://127.0.0.1:{server.server_port}/themed/sub/chapter.html")
         finally:
             server.shutdown()

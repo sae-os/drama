@@ -9,6 +9,9 @@ provides a local preview.
 See [Technical guides](manual/src/technical.md) for captioned examples, callouts,
 section numbering and pinned source links.
 
+[Reader preferences](manual/src/appearance.md) covers palettes, accent colors,
+text size and reading width.
+
 ## Build your first book
 
 From the repository root on x86-64 Linux with Nix flakes enabled, run

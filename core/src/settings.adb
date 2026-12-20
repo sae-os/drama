@@ -61,7 +61,7 @@ package body Settings is
       Result : Config;
       Section : Unbounded_String;
       Number : Natural := 0;
-      Metadata_Set, Updated_Set : Boolean := False;
+      Palette_Set, Metadata_Set, Updated_Set : Boolean := False;
       Numbering_Set, Layout_Set, Label_Set, Link_Set, Footer_Set : Boolean := False;
       URL_Set, Branch_Set, Prefix_Set, Revision_Set : Boolean := False;
       Theme_Set, Title_Set, Source_Set, Output_Set : Boolean := False;
@@ -139,6 +139,11 @@ package body Settings is
             elsif Section = "reader" then
                if Key = "section-numbering" then
                   Toggle (Result.Section_Numbering, Numbering_Set);
+               elsif Key = "palette" then
+                  Assign (Result.Palette, Palette_Set);
+                  if To_String (Result.Palette) not in "system" | "light" | "dark" | "black" then
+                     Fail ("palette must be system, light, dark or black");
+                  end if;
                elsif Key = "source-metadata" then
                   Toggle (Result.Source_Metadata, Metadata_Set);
                elsif Key = "updated" then
