@@ -1,3 +1,4 @@
+with Source_Line;
 with Ada.Characters.Handling;
 with Ada.Directories;
 with Ada.Strings.Fixed;
@@ -80,7 +81,7 @@ package body Templates is
       else
          Open (File, In_File, Path);
          while not End_Of_File (File) loop
-            Parse (Get_Line (File) & LF);
+            Parse (Source_Line (File) & LF);
          end loop;
          Close (File);
       end if;

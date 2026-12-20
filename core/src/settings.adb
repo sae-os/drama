@@ -1,3 +1,4 @@
+with Source_Line;
 with Web_Links;
 with Ada.Text_IO; use Ada.Text_IO;
 with Ada.Strings.Fixed;
@@ -215,7 +216,7 @@ package body Settings is
       Open (File, In_File, "book.toml");
       while not End_Of_File (File) loop
          Number := Number + 1;
-         Parse (Trim (Get_Line (File)));
+         Parse (Trim (Source_Line (File)));
       end loop;
       Close (File);
       if Label_Set /= Link_Set then

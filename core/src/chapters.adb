@@ -1,3 +1,4 @@
+with Source_Line;
 with Ada.Strings.Fixed; use Ada.Strings.Fixed;
 with Ada.Text_IO; use Ada.Text_IO;
 with Ada.Containers.Indefinite_Ordered_Sets;
@@ -184,7 +185,7 @@ package body Chapters is
       Open (File, In_File, Root & "/SUMMARY.md");
       while not End_Of_File (File) loop
          Number := Number + 1;
-         Parse (Get_Line (File));
+         Parse (Source_Line (File));
       end loop;
       Close (File);
       if Outputs.Is_Empty then
