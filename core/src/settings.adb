@@ -39,7 +39,7 @@ package body Settings is
       Result : Config;
       Section : Unbounded_String;
       Number : Natural := 0;
-      Layout_Set, Label_Set, Link_Set, Footer_Set : Boolean := False;
+      Numbering_Set, Layout_Set, Label_Set, Link_Set, Footer_Set : Boolean := False;
       URL_Set, Branch_Set, Prefix_Set, Revision_Set : Boolean := False;
       Theme_Set, Title_Set, Source_Set, Output_Set : Boolean := False;
 
@@ -96,6 +96,16 @@ package body Settings is
                end loop;
                Fail ("unterminated " & Key);
             end Assign;
+
+            procedure Toggle (Field : out Boolean; Seen : in out Boolean) is
+               Value : Unbounded_String;
+            begin
+               Assign (Value, Seen);
+               if Value /= "on" and Value /= "off" then
+                  Fail (Key & " must be on or off");
+               end if;
+               Field := Value = "on";
+            end Toggle;
          begin
             if Section = "book" and Key = "title" then
                Assign (Result.Title, Title_Set);
@@ -104,7 +114,9 @@ package body Settings is
             elsif Section = "build" and Key = "build-dir" then
                Assign (Result.Output, Output_Set);
             elsif Section = "reader" then
-               if Key = "layout" then
+               if Key = "section-numbering" then
+                  Toggle (Result.Section_Numbering, Numbering_Set);
+               elsif Key = "layout" then
                   Assign (Result.Layout, Layout_Set);
                   if Result.Layout /= "book" and Result.Layout /= "wiki" then
                      Fail ("layout must be book or wiki");

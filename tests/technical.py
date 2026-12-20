@@ -60,3 +60,22 @@ with tempfile.TemporaryDirectory() as tmp:
         for command in ("check", "build", "test"):
             assert "introduction.md:2:" in run(command, ok=False)
         assert page.read_text() == html and not (root / "sentinel").exists()
+
+    import re
+    wiki = base + '\n[reader]\nlayout = "wiki"\n'
+    config.write_text(wiki)
+    text = "# Top\n### 重複\n### 重複\n## *Other*\n# End\n\nBody[^x]\n\n[^x]: Detail\n"
+    before = render(text)
+    saved = index.read_bytes()
+    numbered = wiki + 'section-numbering = "on"\n'
+    config.write_text(numbered)
+    html = render(text)
+    numbers = r'<span class="section-number">([.0-9]+)</span>'
+    assert re.findall(numbers, html) == ["1", "1.1", "1.2", "1.3", "2"] * 2
+    assert re.sub(numbers + " ", "", html) == before
+    assert index.read_bytes() == saved
+    assert re.findall(numbers, (page.parent / "notes.html").read_text()) == ["1", "1"]
+    assert re.findall(numbers, render("###### Deep\n## Next\n")) == ["1", "2"] * 2
+    for setting in ('"bad"', '"on"\nsection-numbering = "off"'):
+        config.write_text(wiki + "section-numbering = " + setting + "\n")
+        run("check", ok=False)

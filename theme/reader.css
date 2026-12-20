@@ -146,3 +146,4 @@ blockquote[data-alert] {
 .listing figcaption { overflow-wrap: anywhere; font-size: .95rem }
 .listing .language { color: var(--accent); margin-right: .8em; font-family: monospace }
 .listing pre { margin-top: .35rem }
+.section-number { font-weight: normal; font-variant-numeric: tabular-nums; margin-inline-end: .25em; }
