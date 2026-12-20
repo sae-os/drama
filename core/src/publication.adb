@@ -39,6 +39,37 @@ package body Publication is
       return Files;
    end Inventory;
 
+   procedure Theme_Files (Root, Source : String; Staging : String := "") is
+      Prefix : constant String := "_drama/theme";
+   begin
+      if Root = "" then
+         return;
+      elsif not Exists (Root) or else Kind (Root) /= Directory then
+         raise Ada.Text_IO.Use_Error with "missing theme directory: " & Root;
+      elsif Exists (Source & "/" & Prefix) then
+         raise Ada.Text_IO.Use_Error with "reserved theme path: " & Source & "/" & Prefix;
+      end if;
+      for Path of Inventory (Root) loop
+         -- Only publish designated assets, never the template or project files.
+         if Path in "theme.css" | "theme.js" | "logo.svg" | "favicon.svg"
+           or else (Path'Length > 7 and then Path (1 .. 7) = "assets/")
+         then
+            if Staging /= "" and then Path (Path'Last) /= '/' then
+               declare
+                  Target : constant String := Staging & "/" & Prefix & "/" & Path;
+               begin
+                  Create_Path (Containing_Directory (Target));
+                  Copy_File (Root & "/" & Path, Target);
+               end;
+            end if;
+         elsif Path in "theme.css/" | "theme.js/" | "logo.svg/" | "favicon.svg/"
+           | "page.html/" | "assets"
+         then
+            raise Ada.Text_IO.Use_Error with "wrong theme entry type: " & Root & "/" & Path;
+         end if;
+      end loop;
+   end Theme_Files;
+
    procedure Clean (Output : String) is
       File : File_Type;
       use type Names.Set;

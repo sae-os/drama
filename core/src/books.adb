@@ -57,6 +57,10 @@ package body Books is
       Output : File_Type;
       Prefix : constant String := Relative (Page, "_drama/");
 
+      function Has (Name : String) return Boolean is
+        (Config.Theme_Dir /= "" and then
+         Ada.Directories.Exists (To_String (Config.Theme_Dir) & "/" & Name));
+
       procedure Text (Value : String) is
       begin
          for C of Value loop
@@ -170,9 +174,22 @@ package body Books is
       Text (To_String (Config.Title));
       Put_Line (Output, "</title>");
       Put_Line (Output, "<script defer src=""" & Prefix & "index.js""></script>");
-      Put_Line (Output, "<script defer src=""" & Prefix & "reader.js""></script></head><body>");
+      if Has ("theme.css") then
+         Put_Line (Output, "<link rel=""stylesheet"" href=""" & Prefix & "theme/theme.css"">");
+      end if;
+      if Has ("favicon.svg") then
+         Put_Line (Output, "<link rel=""icon"" href=""" & Prefix & "theme/favicon.svg"">");
+      end if;
+      Put (Output, "<script defer src=""" & Prefix & "reader.js""></script>");
+      if Has ("theme.js") then
+         Put (Output, "<script defer src=""" & Prefix & "theme/theme.js""></script>");
+      end if;
+      Put_Line (Output, "</head><body>");
       Put_Line (Output, "<a class=""skip"" href=""#drama-main"">Skip to content</a>");
       Put (Output, "<header><a href=""" & Relative (Page, "index.html") & """>");
+      if Has ("logo.svg") then
+         Put (Output, "<img alt="""" src=""" & Prefix & "theme/logo.svg"">");
+      end if;
       Text (To_String (Config.Title));
       Put_Line (Output, "</a><div id=""search"" role=""search"" hidden>"
                 & "<input type=""search"" aria-label=""Search chapters"" placeholder=""Search chapters  /"">"
@@ -228,6 +245,7 @@ package body Books is
             end if;
          end loop;
          Reader.Write (Staging, Contents, Book);
+         Publication.Theme_Files (To_String (Config.Theme_Dir), To_String (Config.Source), Staging);
          Publication.Publish (To_String (Config.Source), Staging, Root);
       exception
          when others =>
@@ -239,6 +257,7 @@ package body Books is
    procedure Check is
       Config : constant Settings.Config := Settings.Load;
    begin
+      Publication.Theme_Files (To_String (Config.Theme_Dir), To_String (Config.Source));
       Documents.Check (To_String (Config.Source));
    end Check;
 
