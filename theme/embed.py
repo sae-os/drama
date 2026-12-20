@@ -15,6 +15,7 @@ for name, suffix in (("CSS", "css"), ("JS", "js")):
     source = Path(f"theme/reader.{suffix}").read_text(encoding="ascii")
     if suffix == "js":
         source = source + "\n" + Path("theme/colors.js").read_text(encoding="ascii")
+        source = source + "\n" + Path("theme/storage.js").read_text(encoding="ascii")
         source = source + "\n" + Path("theme/preferences.js").read_text(encoding="ascii")
         source = Path("theme/search.js").read_text(encoding="ascii") + "\n" + source
     lines.append(f"   {name} : constant String :=")

@@ -6,9 +6,10 @@
     palette: document.querySelector('meta[name="drama-palette"]').content,
     size: 'standard', width: 'standard'
   };
-  const state = {...defaults};
+  const {choices, saved, save} = dramaPreferences(document.currentScript.src);
   const radios = [];
   function apply() {
+    const state = {...defaults, ...saved};
     for (const key of Object.keys(defaults)) root.dataset[key] = state[key];
     paint();
     for (const radio of radios) radio.checked = state[radio.name] === radio.value;
@@ -24,7 +25,8 @@
       const input = document.createElement('input');
       Object.assign(input, {type: 'radio', name, value});
       input.addEventListener('change', () => {
-        state[name] = value;
+        saved[name] = value;
+        save();
         apply();
       });
       radios.push(input);
@@ -34,9 +36,9 @@
     panel.append(field);
   }
 
-  group('palette', 'Palette', ['system', 'light', 'dark', 'black']);
-  group('size', 'Text size', ['small', 'standard', 'large']);
-  group('width', 'Reading width', ['standard', 'wide']);
+  group('palette', 'Palette', choices.palette);
+  group('size', 'Text size', choices.size);
+  group('width', 'Reading width', choices.width);
   const picker = document.createElement('input');
   picker.type = 'color';
   const label = document.createElement('label');
@@ -56,7 +58,7 @@
   function paint() {
     delete root.dataset.accent;
     root.style.removeProperty('--reader-accent');
-    const custom = state.accent;
+    const custom = saved.accent;
     const safe = dramaColors.readable(custom, [resolve('paper'), resolve('wash')]);
     if (safe) {
       root.style.setProperty('--reader-accent', custom);
@@ -73,15 +75,17 @@
     control.type = 'button';
     control.textContent = text;
     control.addEventListener('click', () => {
-      delete state.accent;
-      if (reset) Object.assign(state, defaults);
+      delete saved.accent;
+      if (reset) for (const name of Object.keys(choices)) delete saved[name];
+      save();
       apply();
     });
     panel.append(control);
   }
 
   picker.addEventListener('input', () => {
-    state.accent = picker.value;
+    saved.accent = picker.value;
+    save();
     apply();
   });
   button('Reset accent', false);
