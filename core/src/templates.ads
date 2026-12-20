@@ -8,5 +8,5 @@ package Templates is
       Text : Ada.Strings.Unbounded.Unbounded_String;
    end record;
    package Lists is new Ada.Containers.Vectors (Positive, Fragment);
-   function Load (Directory : String) return Lists.Vector;
+   function Load (Directory : String; Wiki, Show_Footer : Boolean) return Lists.Vector;
 end Templates;

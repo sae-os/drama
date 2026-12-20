@@ -85,7 +85,7 @@ package body Books is
             Put (Output, "</a>");
          end Link;
       begin
-         Put_Line (Output, "<nav aria-label=""Chapters""><ul>");
+         Put_Line (Output, "<nav aria-label=""Chapters"" class=""chapters""><ul>");
          for Node of Contents loop
             if Node.Depth > Depth then
                Put (Output, "<ul>");
@@ -178,14 +178,22 @@ package body Books is
       procedure Header is
       begin
          Put_Line (Output, "<a class=""skip"" href=""#drama-main"">Skip to content</a>");
-         Put (Output, "<header><a href=""" & Relative (Page, "index.html") & """>");
+         Put (Output, "<header><a class=""home"" href=""" & Relative (Page, "index.html") & """>");
          if Has ("logo.svg") then
             Put (Output, "<img alt="""" src=""" & Prefix & "theme/logo.svg"">");
          end if;
          Text (To_String (Config.Title));
          Put_Line (Output, "</a><div id=""search"" role=""search"" hidden>"
                    & "<input type=""search"" aria-label=""Search chapters"" placeholder=""Search chapters  /"">"
-                   & "<div id=""results"" aria-live=""polite""></div></div></header>");
+                   & "<div id=""results"" aria-live=""polite""></div></div>");
+         if Config.Header_URL /= "" then
+            Put (Output, "<a class=""header-link"" href=""");
+            Text (To_String (Config.Header_URL));
+            Put (Output, """>");
+            Text (To_String (Config.Header_Label));
+            Put (Output, "</a>");
+         end if;
+         Put_Line (Output, "</header>");
       end Header;
 
       procedure Article is
@@ -336,7 +344,7 @@ package body Books is
             when Templates.Tools => Tools;
             when Templates.Footer =>
                Put (Output, "<footer>");
-               Text (To_String (Config.Title));
+               Text (To_String (if Config.Footer = "" then Config.Title else Config.Footer));
                Put (Output, "</footer>");
          end case;
       end loop;
@@ -346,7 +354,7 @@ package body Books is
    function Layout_For (Config : Settings.Config) return Templates.Lists.Vector is
    begin
       Publication.Theme_Files (To_String (Config.Theme_Dir), To_String (Config.Source));
-      return Templates.Load (To_String (Config.Theme_Dir));
+      return Templates.Load (To_String (Config.Theme_Dir), Config.Layout = "wiki", Config.Footer /= "");
    end Layout_For;
 
    procedure Build is

@@ -95,3 +95,28 @@ with tempfile.TemporaryDirectory() as tmp:
         for cmd in ("check", "build"):
             assert "book.toml:" in run(cmd, False)
         assert page() == saved
+
+    wiki = base + """[reader]
+layout="wiki"
+header-link-label="A & B"
+header-link-url="https://example.org/"
+footer="A < B"
+"""
+    config.write_text(wiki + settings)
+    run("check")
+    run("build")
+    assert 'class="wiki-layout"' in page()
+    assert 'class="chapters-rail"' in page() and 'class="page-rail"' in page()
+    assert 'A &amp; B</a>' in page()
+    assert '<footer>A &lt; B</footer>' in page()
+    assert "Page tools" in page()
+    assert "On this page" in page()
+    config.write_text(wiki + '[theme]\ndirectory="skin"\n')
+    run("build")
+    assert "wiki-layout" not in page()
+    assert page().count('class="chapters"') == 1
+    for bad in ('layout="wide"', 'layout="wiki"\nlayout="wiki"',
+                'header-link-label="Only"', 'header-link-url="javascript:alert(1)"',
+                'header-link-url="https://me@example.org"'):
+        config.write_text(base + "[reader]\n" + bad + "\n")
+        assert "book.toml:" in run("check", False)
