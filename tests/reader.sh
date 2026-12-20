@@ -100,6 +100,12 @@ printf '\n[reader]\nlayout="wiki"\nsection-numbering="on"\nsource-metadata="on"\
 cp themed/sub/chapter.html custom.html
 mv skin/page.html skin/unused
 mv skin/theme.js skin/unused-js
+echo '- [Short](sub/short.md)' >>src/SUMMARY.md
+{
+    echo '# One'
+    for i in $(seq 1 60); do printf '\nText %s\n' "$i"; done
+    printf '\n## Two\n## Three\n## Four\n## Five\n'
+} >src/sub/short.md
 echo '## Details' >>src/sub/chapter.md
 "$drama" build
 cd themed/sub
