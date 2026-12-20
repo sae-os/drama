@@ -185,7 +185,7 @@ package body Books is
          Text (To_String (Config.Title));
          Put_Line (Output, "</a><div id=""search"" role=""search"" hidden>"
                    & "<input type=""search"" aria-label=""Search chapters"" placeholder=""Search chapters  /"">"
-                   & "<div id=""results"" aria-live=""polite""></div></div>");
+                   & "<div id=""results""></div></div>");
          if Config.Header_URL /= "" then
             Put (Output, "<a class=""header-link"" href=""");
             Text (To_String (Config.Header_URL));

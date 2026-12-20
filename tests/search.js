@@ -18,3 +18,10 @@ for (const query of ['  ', '.*', 'cafe']) assert.deepEqual(urls(query), []);
 assert.deepEqual(urls('CAFÉ'), ['three.html']);
 for (const rows of [null, [null], [['x', '../file', '']], [['x', 'a', '', [1, ['id', 1, 8]]]]])
   assert.equal(engine.prepare(rows), null);
+const text = '🌍 Cafe\u0301 <img onerror=alert(1)> 東京';
+assert.equal(engine.excerpt(text, 'café')[1], 'Cafe\u0301');
+assert.equal(engine.excerpt(text, '東京')[1], '東京');
+assert.equal(engine.excerpt(text, 'missing')[0], text);
+const snippet = engine.excerpt('🌍'.repeat(140) + 'abc' + '🎉'.repeat(140), 'abc');
+assert.equal(snippet[1], 'abc');
+assert.equal(JSON.stringify(snippet).includes('\\ud'), false);

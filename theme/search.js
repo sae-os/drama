@@ -65,5 +65,40 @@ const dramaSearch = (() => {
     return buckets.flat();
   }
 
-  return {prepare, rank};
+  // Map normalized offsets back to the original spelling only for visible hits.
+  // A grapheme may shrink under NFC or expand when converted to lower case.
+  const splitter = Intl.Segmenter && new Intl.Segmenter(undefined, {granularity: 'grapheme'});
+  function excerpt(text, query, limit = 150) {
+    const normalized = fold(text);
+    const match = normalized.indexOf(query);
+    let first = match, last = match + query.length;
+    if (match >= 0 && normalized !== text && /[^\x00-\x7f]/.test(text)) {
+      if (!splitter) return [text, '', ''];
+      let offset = 0;
+      for (const {segment, index} of splitter.segment(text)) {
+        const next = offset + fold(segment).length;
+        if (offset <= match && next > match) first = index;
+        if (next >= match + query.length) {
+          last = index + segment.length;
+          break;
+        }
+        offset = next;
+      }
+    }
+    let start = Math.max(0, first - Math.floor(limit / 3));
+    let end = Math.min(text.length, start + limit);
+    start = Math.max(0, end - limit);
+    if (text.length > limit && splitter) {
+      const parts = splitter.segment(text);
+      start = parts.containing(start).index;
+      if (end < text.length) end = parts.containing(end).index;
+    }
+    const before = start ? '...' : '';
+    const after = end < text.length ? '...' : '';
+    if (match < 0) return [text.slice(start, end) + after, '', ''];
+    return [before + text.slice(start, first), text.slice(first, Math.min(last, end)),
+            text.slice(last, end) + after];
+  }
+
+  return {prepare, rank, excerpt};
 })();
