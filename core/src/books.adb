@@ -89,8 +89,67 @@ package body Books is
       return Result;
    end Hierarchy;
 
+   package Positions is new Ada.Containers.Vectors (Positive, Natural);
+   type Chapter_Menu is record
+      Prefix, HTML : Unbounded_String;
+      Offsets : Positions.Vector;
+   end record;
+
+   --  Retain just the last relative prefix to bound memory on deep books.
+   procedure Prepare_Menu
+     (Contents : Lists.Vector; Page, Prefix : String; Menu : in out Chapter_Menu)
+   is
+      Depth : Natural := 0;
+      Started : Boolean := False;
+      procedure Text (Value : String) is
+      begin
+         for C of Value loop
+            Append (Menu.HTML, Markdown.Escape (C));
+         end loop;
+      end Text;
+   begin
+      Menu.Prefix := To_Unbounded_String (Prefix);
+      Menu.HTML := Null_Unbounded_String;
+      Menu.Offsets.Clear;
+      for Node of Contents loop
+         if Node.Depth > Depth then
+            Append (Menu.HTML, "<ul>");
+         elsif Started then
+            Append (Menu.HTML, "</li>");
+            for I in Node.Depth + 1 .. Depth loop
+               Append (Menu.HTML, "</ul></li>");
+            end loop;
+         end if;
+         Started := True;
+         Depth := Node.Depth;
+         Append (Menu.HTML, "<li>");
+         case Node.Form is
+            when Part =>
+               Append (Menu.HTML, "<strong>");
+               Text (To_String (Node.Label));
+               Append (Menu.HTML, "</strong>");
+            when Draft =>
+               Append (Menu.HTML, "<span>");
+               Text (To_String (Node.Label));
+               Append (Menu.HTML, "</span>");
+            when Chapter =>
+               Append (Menu.HTML, "<a ");
+               Menu.Offsets.Append (Length (Menu.HTML));
+               Append (Menu.HTML, "href=""");
+               Text (Relative (Page, To_String (Node.Page)));
+               Append (Menu.HTML, """>");
+               Text (To_String (Node.Label));
+               Append (Menu.HTML, "</a>");
+         end case;
+      end loop;
+      for I in 0 .. Depth loop
+         Append (Menu.HTML, "</li></ul>");
+      end loop;
+   end Prepare_Menu;
+
    procedure Render_Page
      (Config : Settings.Config; Contents : Lists.Vector; Current : Item;
+      Position : Location; Menu : in out Chapter_Menu; Chapter_Number : Positive;
       Layout : Templates.Lists.Vector; Page : String; Document : Spans.Lists.Vector)
    is
       use Ada.Text_IO;
@@ -109,11 +168,7 @@ package body Books is
          end loop;
       end Text;
 
-      Position : constant Location := Locate (Contents, Current);
-
       procedure Navigation is
-         Depth : Natural := 0;
-         Started : Boolean := False;
 
          procedure Link (Target, Label, Attributes : String) is
          begin
@@ -125,35 +180,27 @@ package body Books is
          end Link;
       begin
          Put_Line (Output, "<nav aria-label=""Chapters"" class=""chapters""><ul>");
-         for Node of Contents loop
-            if Node.Depth > Depth then
-               Put (Output, "<ul>");
-            elsif Started then
-               Put (Output, "</li>");
-               for I in Node.Depth + 1 .. Depth loop
-                  Put (Output, "</ul></li>");
+         --  Only the active link differs between pages at the same depth.
+         if Menu.Prefix /= Prefix then
+            Prepare_Menu (Contents, Page, Prefix, Menu);
+         end if;
+         declare
+            Split : constant Natural := Menu.Offsets (Chapter_Number);
+            procedure Write_Range (First, Last : Natural) is
+               Start : Natural := First;
+               Stop : Natural;
+            begin
+               while Start <= Last loop
+                  Stop := Natural'Min (Start + 8191, Last);
+                  Put (Output, Slice (Menu.HTML, Start, Stop));
+                  Start := Stop + 1;
                end loop;
-            end if;
-            Started := True;
-            Depth := Node.Depth;
-            Put (Output, "<li>");
-            case Node.Form is
-               when Part =>
-                  Put (Output, "<strong>");
-                  Text (To_String (Node.Label));
-                  Put (Output, "</strong>");
-               when Draft =>
-                  Put (Output, "<span>");
-                  Text (To_String (Node.Label));
-                  Put (Output, "</span>");
-               when Chapter =>
-                  Link (To_String (Node.Page), To_String (Node.Label),
-                        (if Node = Current then "aria-current=""page"" " else ""));
-            end case;
-         end loop;
-         for I in 0 .. Depth loop
-            Put (Output, "</li></ul>");
-         end loop;
+            end Write_Range;
+         begin
+            Write_Range (1, Split);
+            Put (Output, "aria-current=""page"" ");
+            Write_Range (Split + 1, Length (Menu.HTML));
+         end;
          if Position.Previous /= "" then
             Link (To_String (Position.Previous), "Previous", "rel=""prev"" ");
          end if;
@@ -445,7 +492,10 @@ package body Books is
       Layout : constant Templates.Lists.Vector := Layout_For (Config);
       Contents : constant Lists.Vector := Read (To_String (Config.Source));
       Book : constant Documents.Pages.Map := Documents.Load (To_String (Config.Source), Contents);
-      First : Boolean := True;
+      Menu : Chapter_Menu;
+      Position : Location;
+      Chapter_Number : Natural := 0;
+      Index : Natural := 0;
       Root : constant String := To_String (Config.Output);
       Staging : constant String := Root & ".drama-tmp";
       Temporary : Settings.Config := Config;
@@ -456,15 +506,19 @@ package body Books is
       Temporary.Output := To_Unbounded_String (Staging);
       begin
          for Current of Contents loop
+            Index := Index + 1;
+            Advance (Contents, Index, Position);
             if Current.Form = Chapter then
                declare
                   Doc : Spans.Lists.Vector renames Book (To_String (Current.Page));
                begin
-                  if First and Current.Page /= "index.html" then
-                     Render_Page (Temporary, Contents, Current, Layout, "index.html", Doc);
+                  Chapter_Number := Chapter_Number + 1;
+                  if Chapter_Number = 1 and Current.Page /= "index.html" then
+                     Render_Page (Temporary, Contents, Current, Position, Menu, Chapter_Number,
+                               Layout, "index.html", Doc);
                   end if;
-                  First := False;
-                  Render_Page (Temporary, Contents, Current, Layout, To_String (Current.Page), Doc);
+                  Render_Page (Temporary, Contents, Current, Position, Menu, Chapter_Number,
+                               Layout, To_String (Current.Page), Doc);
                end;
             end if;
          end loop;

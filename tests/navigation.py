@@ -134,3 +134,23 @@ footer="A < B"
                 for p in directory.rglob("*") if p.is_file()}
 
     assert files(replica / "book") == files(root / "book")
+
+# Exercise multiple output chunks, directory changes, escaped labels and
+# current-page markers at both ends of a long shared menu.
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp)
+    run("init")
+    src = root / "src"
+    (src / "sub").mkdir()
+    names = ["sub/start"] + [f"chapter{i}" for i in range(260)] + ["sub/end"]
+    (src / "SUMMARY.md").write_text("".join(f"- [A & B {i}]({name}.md)\n"
+                                             for i, name in enumerate(names)))
+    for name in names:
+        (src / (name + ".md")).write_text("# Guide\n")
+    run("build")
+    for i, name in enumerate(names):
+        content = page(name + ".html")
+        prefix = "../" if "/" in name else ""
+        assert content.count('aria-current="page"') == 1
+        assert f'aria-current="page" href="{prefix}{name}.html">A &amp; B {i}</a>' in content
+        assert f'href="{prefix}sub/end.html"' in content
