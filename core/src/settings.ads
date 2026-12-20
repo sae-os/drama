@@ -6,6 +6,7 @@ package Settings is
       Layout : Unbounded_String := To_Unbounded_String ("book");
       Section_Numbering : Boolean := False;
       Palette : Unbounded_String := To_Unbounded_String ("system");
+      Can_Customize_Accent_Color : Boolean := False;
       Source_Metadata : Boolean := False;
       Updated : Unbounded_String;
       Header_Label, Header_URL, Footer : Unbounded_String;

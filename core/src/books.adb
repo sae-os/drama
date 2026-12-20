@@ -249,6 +249,9 @@ package body Books is
       begin
          Put_Line (Output, "<meta name=""drama-palette"" content="""
                    & To_String (Config.Palette) & """>");
+         if Config.Can_Customize_Accent_Color then
+            Put_Line (Output, "<meta name=""drama-accent-customizable"" content=""on"">");
+         end if;
          Put_Line (Output, "<link rel=""stylesheet"" href=""" & Prefix & "reader.css"">");
          Put_Line (Output, "<script defer src=""" & Prefix & "index.js""></script>");
          if Has ("theme.css") then

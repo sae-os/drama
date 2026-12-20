@@ -40,8 +40,8 @@ a { color: var(--accent); text-underline-offset: .18em }
 :is(.chapters, .outline, .tools) > a { margin: 0 .8rem 0 .6rem }
 main { width: 100%; max-width: 44rem; padding-top: 2.7rem; overflow-wrap: anywhere }
 h1,h2,h3 { font-family: Georgia,serif; letter-spacing: -.025em; line-height: 1.17; margin: 1.7em 0 .55em }
-h1 { font-size: clamp(2rem,5vw,3rem) }
-h2 { font-size: 1.8rem }
+h1 { font-size: clamp(2em,5vw,3em) }
+h2 { font-size: 1.8em }
 main > :first-child { margin-top: 0 }
 :target:not(main) { text-decoration: underline var(--accent); text-underline-offset: .2em }
 img { max-width: 100% }
@@ -80,6 +80,7 @@ aside p { font-size: .9rem; margin: .3rem 0 }
 summary { cursor: pointer; color: var(--accent) }
 kbd, mark { border-radius: .2rem; padding: 0 .22rem }
 kbd { background: var(--wash); border: 1px solid var(--line) }
+mark { background: color-mix(in srgb, var(--accent) 24%, var(--paper)); color: inherit }
 .math.display, .katex-display, iframe { max-width: 100%; overflow: auto }
 
 .breadcrumbs ol { display: flex; flex-wrap: wrap; list-style: none; padding: 0; gap: .4em; font-size: .9rem }
@@ -108,7 +109,7 @@ body.wiki { max-width: 108rem; padding-inline: 3vw }
 .header-link, footer { overflow-wrap: anywhere }
 @media (max-width: 72rem) {
   .wiki-layout { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "chapters tools" "chapters reading" }
-  .wiki-layout > .page-rail { position: static; width: 100%; max-height: none }
+  .wiki-layout > .page-rail, .wiki-layout > .page-rail[open] { position: static; width: 100%; max-height: none }
 }
 @media (max-width: 46rem) {
   .wiki-layout { display: flex; flex-direction: column; gap: .75rem }
@@ -123,6 +124,8 @@ body.wiki { max-width: 108rem; padding-inline: 3vw }
 }
 #results { overflow-wrap: anywhere; overscroll-behavior: contain }
 #results:not(:empty) { border: 1px solid var(--line) }
+#results a { text-decoration: none }
+#results a:is(:hover, :focus-visible) strong { text-decoration: underline }
 #results small { display: block; color: var(--muted); font-size: .85rem }
 #results button { width: 100%; cursor: pointer; color: var(--accent); background: var(--wash); border: 0 }
 #results :focus-visible { outline-offset: -3px }
@@ -188,15 +191,13 @@ blockquote[data-alert] {
 #appearance fieldset { border: none; border-top: 1px solid var(--line); margin: .7rem 0; padding: .25rem; min-width: 0 }
 #appearance legend { font-weight: bold }
 #appearance label { display: block; cursor: pointer; padding-block: .15rem }
-#appearance input { vertical-align: middle; margin-inline: .25rem .45rem }
+#appearance input { vertical-align: middle; margin-inline: .25rem .45rem; accent-color: var(--accent) }
 #appearance input:focus-visible { outline-offset: 1px }
 header #appearance[open] { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: .5rem }
 header #appearance summary { width: 100% }
 @media screen {
   [data-size="small"] main { font-size: .88235rem }
   [data-size="large"] main { font-size: 1.17647rem }
-  [data-size]:not([data-size="standard"]) main h1 { font-size: clamp(2em,5vw,3em) }
-  [data-size]:not([data-size="standard"]) main h2 { font-size: 1.8em }
   [data-size]:not([data-size="standard"]) main :is(pre,code) { font-size: .9em }
   [data-size]:not([data-size="standard"]) main pre code { font-size: inherit }
   [data-width="wide"] body { max-width: 100rem }
@@ -208,5 +209,13 @@ header #appearance summary { width: 100% }
   :root[data-accent="custom"] { --accent: var(--reader-accent) }
 }
 #appearance [role="status"] { display: block; overflow-wrap: anywhere }
-#appearance button { font: inherit; margin: .4rem .3rem .4rem 0; cursor: pointer }
-#appearance input[type="color"] { max-width: 3rem; cursor: pointer }
+#appearance button {
+  padding: .3rem .7rem; background: var(--paper); color: var(--accent);
+  border: 1px solid var(--line); border-radius: .3rem;
+  font: 600 .85rem system-ui; margin: .4rem .3rem .4rem 0; cursor: pointer;
+}
+#appearance button:is(:hover, :focus-visible) { border-color: var(--accent) }
+#appearance input[type="color"] {
+  max-width: 3rem; border: 1px solid var(--line); border-radius: .25rem;
+  background: var(--paper); padding: 1px; cursor: pointer;
+}

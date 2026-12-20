@@ -39,16 +39,20 @@
   group('palette', 'Palette', choices.palette);
   group('size', 'Text size', choices.size);
   group('width', 'Reading width', choices.width);
-  const picker = document.createElement('input');
-  picker.type = 'color';
-  const label = document.createElement('label');
-  const value = document.createElement('span');
-  label.append('Accent ', picker, value);
-  const message = document.createElement('span');
-  message.setAttribute('role', 'status');
-  const probe = document.createElement('span');
-  probe.hidden = true;
-  panel.append(label, message, probe);
+  const allowAccent = document.querySelector('meta[name="drama-accent-customizable"]')?.content === 'on';
+  let picker, value, message, probe;
+  if (allowAccent) {
+    picker = document.createElement('input');
+    picker.type = 'color';
+    const label = document.createElement('label');
+    value = document.createElement('span');
+    label.append('Accent ', picker, value);
+    message = document.createElement('span');
+    message.setAttribute('role', 'status');
+    probe = document.createElement('span');
+    probe.hidden = true;
+    panel.append(label, message, probe);
+  }
 
   function resolve(name) {
     probe.style.backgroundColor = 'var(--' + name + ')';
@@ -58,6 +62,7 @@
   function paint() {
     delete root.dataset.accent;
     root.style.removeProperty('--reader-accent');
+    if (!allowAccent) return;
     const custom = saved.accent;
     const safe = dramaColors.readable(custom, [resolve('paper'), resolve('wash')]);
     if (safe) {
@@ -83,12 +88,14 @@
     panel.append(control);
   }
 
-  picker.addEventListener('input', () => {
-    saved.accent = picker.value;
-    save();
-    apply();
-  });
-  button('Reset accent', false);
+  if (allowAccent) {
+    picker.addEventListener('input', () => {
+      saved.accent = picker.value;
+      save();
+      apply();
+    });
+    button('Reset accent', false);
+  }
   button('Reset all', true);
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paint);
   apply();

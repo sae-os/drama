@@ -33,6 +33,12 @@ with tempfile.TemporaryDirectory() as directory:
     build('palette="invalid"', False)
     build('palette="light"\npalette="dark"', False)
 
+    assert 'name="drama-accent-customizable"' not in build()
+    assert 'name="drama-accent-customizable"' not in build('can_customize_accent_color="off"')
+    assert 'name="drama-accent-customizable" content="on"' in build('can_customize_accent_color="on"')
+    build('can_customize_accent_color="yes"', False)
+    build('can_customize_accent_color="on"\ncan_customize_accent_color="off"', False)
+
     panel = '<details id="appearance" hidden>'
     book = build()
     assert panel in book.split("</header>")[0]
