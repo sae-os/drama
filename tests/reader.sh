@@ -36,7 +36,7 @@ addEventListener('DOMContentLoaded', () => {
   input.dispatchEvent(new Event('input'));
   if (copied === 'procedure Example\n  return "<&>";\n' &&
       document.activeElement === input &&
-      document.querySelector('#results a').href.endsWith('/introduction.html') &&
+      document.querySelector('#results a').href.endsWith('/introduction.html#beacon-observations') &&
       document.querySelector('pre .kw').textContent === 'procedure') {
     document.body.dataset.test = 'passed';
   }

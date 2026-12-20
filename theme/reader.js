@@ -2,23 +2,31 @@
   const search = document.querySelector('#search input');
   const results = document.querySelector('#results');
   const root = document.querySelector('header > .home').href;
-  search.parentElement.hidden = false;
+  const pages = dramaSearch.prepare(window.dramaIndex);
+  search.parentElement.hidden = !pages;
   search.addEventListener('input', () => {
     results.replaceChildren();
-    const query = search.value.trim().toLowerCase();
-    if (!query) return;
-    for (const [title, path, text] of window.dramaIndex) {
-      if (!(title + ' ' + text).toLowerCase().includes(query)) continue;
-      const link = document.createElement('a');
-      link.textContent = title;
-      link.href = new URL('./' + path, root);
-      results.append(link);
+    if (!pages || !search.value.trim()) return;
+    const hits = dramaSearch.rank(pages, search.value);
+    const status = document.createElement('span');
+    status.textContent = hits.length ? hits.length + ' results' : 'No matching chapters';
+    results.append(status);
+    let shown = 0;
+    const more = document.createElement('button');
+    more.textContent = 'Show more';
+    function batch() {
+      more.remove();
+      for (const {page, section, url} of hits.slice(shown, shown + 10)) {
+        const link = document.createElement('a');
+        link.textContent = page.title + (url !== page.url ? ' / ' + section.heading : '');
+        link.href = new URL('./' + url, root);
+        results.append(link);
+      }
+      shown += 10;
+      if (shown < hits.length) results.append(more);
     }
-    if (!results.childElementCount) {
-      const message = document.createElement('span');
-      message.textContent = 'No matching chapters';
-      results.append(message);
-    }
+    more.addEventListener('click', batch);
+    batch();
   });
   document.addEventListener('keydown', event => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -31,7 +39,7 @@
       search.blur();
     } else if (event.target === search) {
       if (event.key === 'Enter') results.querySelector('a')?.click();
-    } else if (event.key === '/') {
+    } else if (pages && event.key === '/') {
       event.preventDefault();
       search.focus();
     } else if (!window.getSelection().toString()) {
