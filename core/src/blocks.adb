@@ -15,6 +15,7 @@ package body Blocks is
       Number, Quotes, Depth, Fence : Natural := 0;
       Test_Line : Natural := 0;
       Script : Unbounded_String;
+      In_Figure : Boolean := False;
       Fence_Indent : Natural := 0;
       Marker : Character := ' ';
       In_Math, Indented : Boolean := False;
@@ -196,6 +197,79 @@ package body Blocks is
          return Count >= 3;
       end Thematic;
 
+      -- Keep executable and diagram fences exact. Ordinary labels and
+      -- captions are literal spans, outside the code copied by the reader.
+      procedure Open_Fence (Info : String) is
+         Split : Positive := 1;
+         Caption : Unbounded_String;
+         procedure Fail (Message : String) with No_Return is
+         begin
+            raise Data_Error with Path & ":" & Settings.Trim (Number'Image) & ": " & Message;
+         end Fail;
+      begin
+         if Info = "mermaid" then
+            Emit ("<pre class=""diagram""><code>");
+            return;
+         elsif Info = "sh,test" then
+            if On_Test /= null then
+               Test_Line := Number;
+            end if;
+            Emit ("<pre><code>");
+            return;
+         end if;
+         if Ada.Strings.Fixed.Index (Info, "caption=") /= 1 then
+            while Split <= Info'Last and then Info (Split) not in ' ' | ASCII.HT loop
+               Split := Split + 1;
+            end loop;
+         end if;
+         declare
+            Language : constant String := Info (1 .. Split - 1);
+            Rest : constant String := Settings.Trim (Info (Split .. Info'Last));
+         begin
+            if Ada.Strings.Fixed.Index (Rest, "caption=") = 1 then
+               if Language in "mermaid" | "sh,test" then
+                  Fail ("place explanatory prose above " & Language & " fences");
+               elsif Rest'Length < 10 or else Rest (9) /= '"' or else Rest (Rest'Last) /= '"'
+                 or else Ada.Strings.Fixed.Index (Rest (10 .. Rest'Last - 1), """") /= 0
+               then
+                  Fail ("expected one quoted caption");
+               end if;
+               Caption := To_Unbounded_String (Rest (10 .. Rest'Last - 1));
+               if Settings.Trim (To_String (Caption)) = "" then
+                  Fail ("empty caption");
+               end if;
+            end if;
+
+            if (Rest /= "" and then Caption = "") or else Info = ""
+              or else (for some C of Language =>
+                C not in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | '+' | '-' | '.' | '#')
+            then
+               Emit ("<pre><code>");
+               return;
+            end if;
+            In_Figure := True;
+            Emit ("<figure class=""listing""><figcaption>");
+            if Language /= "" then
+               Emit ("<span class=""language"">");
+               Emit (Language, Literal);
+               Emit ("</span>");
+            end if;
+            if Caption /= "" then
+               Emit (To_String (Caption), Literal);
+            end if;
+            Emit ("</figcaption><pre><code>");
+         end;
+      end Open_Fence;
+
+      procedure Close_Fence is
+      begin
+         Emit ("</code></pre>" & ASCII.LF);
+         if In_Figure then
+            Emit ("</figure>" & ASCII.LF);
+            In_Figure := False;
+         end if;
+      end Close_Fence;
+
       procedure Parse (Raw : String; Line : Positive) is
          Offset, Count : Natural := 0;
       begin
@@ -215,7 +289,7 @@ package body Blocks is
                N : constant Natural := Run (S, 0, Marker);
             begin
                if N >= Fence and N = S'Length then
-                  Emit ("</code></pre>" & ASCII.LF);
+                  Close_Fence;
                   if Test_Line > 0 then
                      On_Test (Chapter, Test_Line, To_String (Script));
                      Script := Null_Unbounded_String;
@@ -255,7 +329,7 @@ package body Blocks is
                      & ASCII.LF, Literal);
                return;
             elsif Indented then
-               Emit ("</code></pre>" & ASCII.LF);
+               Close_Fence;
                Indented := False;
                Blank_Lines := 0;
             end if;
@@ -313,8 +387,22 @@ package body Blocks is
                return;
             end if;
             End_Extensions;
-            if Quotes > 0 and then S in "[!NOTE]" | "[!WARNING]" | "[!TIP]" | "[!CAUTION]" | "[!IMPORTANT]" then
+            if Quotes > 0 and then S in "[!NOTE]" | "[!WARNING]" | "[!TIP]"
+              | "[!CAUTION]" | "[!IMPORTANT]" | "[!DANGER]" | "[!EXPERIMENTAL]"
+            then
                Finish;
+               -- Annotate the innermost quote. A second marker at the
+               -- same depth starts a sibling, even without a blank line.
+               End_Table;
+               while Depth > 0 loop
+                  Pop;
+               end loop;
+               if Result.Last_Element.Form = Markup and then Result.Last_Element.Value = "<blockquote>" then
+                  Result.Delete_Last;
+               else
+                  Emit ("</blockquote>");
+               end if;
+               Emit ("<blockquote data-alert=""" & S (3 .. S'Last - 1) & """>");
                Emit ("<strong class=""alert"">" & S (3 .. S'Last - 1) & "</strong>");
                return;
             end if;
@@ -450,14 +538,7 @@ package body Blocks is
                Fence_Indent := Indent;
                Marker := S (1);
                Fence := Run (S, 0, Marker);
-               if On_Test /= null and then Settings.Trim (S (Fence + 1 .. S'Last)) = "sh,test" then
-                  Test_Line := Number;
-               end if;
-               if Settings.Trim (S (Fence + 1 .. S'Last)) = "mermaid" then
-                  Emit ("<pre class=""diagram""><code>");
-               else
-                  Emit ("<pre><code>");
-               end if;
+               Open_Fence (Settings.Trim (S (Fence + 1 .. S'Last)));
             elsif S = "\[" then
                Finish;
                Emit ("<div class=""math display"">");
@@ -507,7 +588,7 @@ package body Blocks is
          raise Data_Error with Path & ":" & Settings.Trim (Test_Line'Image) & ": unclosed sh,test";
       end if;
       if Fence > 0 or Indented then
-         Emit ("</code></pre>" & ASCII.LF);
+         Close_Fence;
       end if;
       End_Extensions;
       End_Table;

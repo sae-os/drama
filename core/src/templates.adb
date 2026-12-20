@@ -11,17 +11,20 @@ package body Templates is
      & "<meta name=""viewport"" content=""width=device-width, initial-scale=1"">" & LF
      & "<title>{{title}}</title>" & LF & "{{assets}}</head>";
 
-   Book_Body : constant String :=
-     "<body>{{header}}<div class=""layout"">{{navigation}}{{article}}</div>";
+   function Load (Directory : String; Wiki, Show_Footer, Show_Metadata : Boolean) return Lists.Vector is
+      Book_Body : constant String :=
+        "<body>{{header}}<div class=""layout"">{{navigation}}"
+        & (if Show_Metadata then "<div class=""reading"">{{article}}{{metadata}}</div>"
+           else "{{article}}") & "</div>";
 
-   Wiki_Body : constant String :=
-     "<body class=""wiki"">{{header}}<div class=""wiki-layout"">"
-     & "<details open class=""chapters-rail""><summary>Chapters</summary>{{navigation}}</details>"
-     & "<div class=""reading"">{{breadcrumbs}}{{article}}</div>"
-     & "<details open class=""page-rail""><summary>On this page</summary>{{outline}}{{tools}}</details>"
-     & "</div>";
+      Wiki_Body : constant String :=
+        "<body class=""wiki"">{{header}}<div class=""wiki-layout"">"
+        & "<details open class=""chapters-rail""><summary>Chapters</summary>{{navigation}}</details>"
+        & "<div class=""reading"">{{breadcrumbs}}{{article}}"
+        & (if Show_Metadata then "{{metadata}}" else "") & "</div>"
+        & "<details open class=""page-rail""><summary>On this page</summary>{{outline}}{{tools}}</details>"
+        & "</div>";
 
-   function Load (Directory : String; Wiki, Show_Footer : Boolean) return Lists.Vector is
       Path : constant String := Directory & "/page.html";
       Result : Lists.Vector;
       Seen : array (Slot) of Boolean := (others => False);

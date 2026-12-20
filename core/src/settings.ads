@@ -4,6 +4,9 @@ package Settings is
    type Config is record
       Theme_Dir : Unbounded_String;
       Layout : Unbounded_String := To_Unbounded_String ("book");
+      Section_Numbering : Boolean := False;
+      Source_Metadata : Boolean := False;
+      Updated : Unbounded_String;
       Header_Label, Header_URL, Footer : Unbounded_String;
       Repository, Branch, Revision, Prefix : Unbounded_String;
       Title  : Unbounded_String := To_Unbounded_String ("My Book");

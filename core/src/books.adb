@@ -1,3 +1,4 @@
+with Ada.Containers.Vectors;
 with Web_Links;
 with Templates;
 with Reader;
@@ -49,6 +50,44 @@ package body Books is
       Seed ("src/introduction.md", "# Introduction" & LF & LF
             & "Welcome to your book." & LF);
    end Initialize;
+
+   type Heading is record
+      Depth : Positive;
+      Number : Unbounded_String;
+   end record;
+   package Heading_Lists is new Ada.Containers.Vectors (Positive, Heading);
+
+   function Hierarchy (Document : Spans.Lists.Vector) return Heading_Lists.Vector is
+      Result : Heading_Lists.Vector;
+      Levels, Counts : array (1 .. 6) of Natural := (others => 0);
+      Depth : Natural := 0;
+   begin
+      for Node of Document loop
+         if Spans.Is_Heading (Node) then
+            declare
+               Level : constant Positive := Positive'Value (Slice (Node.Label, 2, 2));
+               Number : Unbounded_String;
+            begin
+               --  Skipped levels never introduce empty sections.
+               while Depth > 0 and then Levels (Depth) >= Level loop
+                  Depth := Depth - 1;
+               end loop;
+               Depth := Depth + 1;
+               Levels (Depth) := Level;
+               Counts (Depth) := Counts (Depth) + 1;
+               Counts (Depth + 1 .. 6) := (others => 0);
+               for I in 1 .. Depth loop
+                  if I > 1 then
+                     Append (Number, ".");
+                  end if;
+                  Append (Number, Settings.Trim (Counts (I)'Image));
+               end loop;
+               Result.Append (Heading'(Depth, Number));
+            end;
+         end if;
+      end loop;
+      return Result;
+   end Hierarchy;
 
    procedure Render_Page
      (Config : Settings.Config; Contents : Lists.Vector; Current : Item;
@@ -196,7 +235,18 @@ package body Books is
          Put_Line (Output, "</header>");
       end Header;
 
+      Headings : constant Heading_Lists.Vector := Hierarchy (Document);
+
+      procedure Section_Number (Index : Positive) is
+      begin
+         if Config.Section_Numbering then
+            Put (Output, "<span class=""section-number"">"
+                 & To_String (Headings (Index).Number) & "</span> ");
+         end if;
+      end Section_Number;
+
       procedure Article is
+         Index : Natural := 0;
       begin
          Put_Line (Output, "<main id=""drama-main"" tabindex=""-1"">");
          for Node of Document loop
@@ -211,19 +261,45 @@ package body Books is
                      Put (Output, "<" & To_String (Node.Label) & " id=""");
                      Text (S);
                      Put (Output, """>");
+                     if Spans.Is_Heading (Node) then
+                        Index := Index + 1;
+                        Section_Number (Index);
+                     end if;
                end case;
             end;
          end loop;
          Put (Output, "</main>");
       end Article;
 
-      procedure Tools is
-         Branch : constant String := Web_Links.Encode (To_String (Config.Branch));
-         Revision : constant String := To_String (Config.Revision);
-         Source : constant String := "/" & Web_Links.Encode
-           ((if Config.Prefix = "" then "" else To_String (Config.Prefix) & "/")
-            & To_String (Config.Source & "/" & Current.Source));
+      Branch : constant String := Web_Links.Encode (To_String (Config.Branch));
+      Revision : constant String := To_String (Config.Revision);
+      Source : constant String := "/" & Web_Links.Encode
+        ((if Config.Prefix = "" then "" else To_String (Config.Prefix) & "/")
+         & To_String (Config.Source & "/" & Current.Source));
+      function Pinned_Path return String is ("blob/" & Revision & Source);
 
+      procedure Metadata is
+         Date : constant String := To_String (Config.Updated);
+      begin
+         if Date = "" and Revision = "" then
+            return;
+         end if;
+         Put (Output, "<p class=""source-metadata"">");
+         if Date /= "" then
+            Put (Output, "Edition <time datetime=""" & Date & """>" & Date & "</time>");
+         end if;
+         if Revision /= "" then
+            if Date /= "" then
+               Put (Output, " &middot; ");
+            end if;
+            Put (Output, "Revision <a href=""");
+            Text (To_String (Config.Repository) & "/" & Pinned_Path);
+            Put (Output, """ title=""" & Revision & """>" & Revision (1 .. 12) & "</a>");
+         end if;
+         Put (Output, "</p>");
+      end Metadata;
+
+      procedure Tools is
          procedure Action (Label, Path : String) is
          begin
             Put (Output, "<li><a href=""");
@@ -243,7 +319,7 @@ package body Books is
             Action ("View history", "commits/" & Branch & Source);
          end if;
          if Revision /= "" then
-            Action ("Permanent source link", "blob/" & Revision & Source);
+            Action ("Permanent source link", Pinned_Path);
          end if;
          Action ("Report issue", "issues/new");
          Put (Output, "</ul></nav>");
@@ -274,40 +350,33 @@ package body Books is
       procedure Outline is
          use type Spans.Kind;
          Closing : Unbounded_String;
-         Levels : array (1 .. 6) of Positive;
-         Depth : Natural := 0;
+         Index, Depth : Natural := 0;
 
-         procedure Start_Heading (Level : Positive) is
+         procedure Start_Heading (Next : Positive) is
          begin
             if Depth = 0 then
                Put (Output, "<nav aria-label=""On this page"" class=""outline""><ul>");
-            else
-               -- Pop deeper headings, including gaps such as h2 to h5.
-               while Depth > 0 and then Levels (Depth) >= Level loop
-                  Put (Output, "</li>");
-                  Depth := Depth - 1;
-                  if Depth > 0 and then Levels (Depth) >= Level then
-                     Put (Output, "</ul>");
-                  else
-                     Levels (Depth + 1) := Level;
-                     Depth := Depth + 1;
-                     return;
-                  end if;
-               end loop;
+            elsif Next > Depth then
                Put (Output, "<ul>");
+            else
+               Put (Output, "</li>");
+               for I in Next + 1 .. Depth loop
+                  Put (Output, "</ul></li>");
+               end loop;
             end if;
-            Depth := Depth + 1;
-            Levels (Depth) := Level;
+            Depth := Next;
          end Start_Heading;
       begin
 
          for Node of Document loop
             if Spans.Is_Heading (Node) then
-               Start_Heading (Positive'Value (Slice (Node.Label, 2, 2)));
+               Index := Index + 1;
+               Start_Heading (Headings (Index).Depth);
                Closing := "</" & Node.Label & ">" & LF;
                Put (Output, "<li><a href=""#");
                Text (To_String (Node.Value));
                Put (Output, """>");
+               Section_Number (Index);
             elsif Closing /= "" then
                case Node.Form is
                   when Spans.Literal => Text (To_String (Node.Value));
@@ -341,6 +410,7 @@ package body Books is
             when Templates.Article => Article;
             when Templates.Breadcrumbs => Breadcrumbs;
             when Templates.Outline => Outline;
+            when Templates.Metadata => Metadata;
             when Templates.Tools => Tools;
             when Templates.Footer =>
                Put (Output, "<footer>");
@@ -354,7 +424,9 @@ package body Books is
    function Layout_For (Config : Settings.Config) return Templates.Lists.Vector is
    begin
       Publication.Theme_Files (To_String (Config.Theme_Dir), To_String (Config.Source));
-      return Templates.Load (To_String (Config.Theme_Dir), Config.Layout = "wiki", Config.Footer /= "");
+      return Templates.Load (To_String (Config.Theme_Dir), Config.Layout = "wiki",
+                             Config.Footer /= "", Config.Source_Metadata and then
+                               (Config.Updated /= "" or Config.Revision /= ""));
    end Layout_For;
 
    procedure Build is

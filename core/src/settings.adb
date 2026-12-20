@@ -11,6 +11,28 @@ package body Settings is
    function Trim (S : String) return String is
      (Ada.Strings.Fixed.Trim (S, Space, Space));
 
+   function Valid_Date (S : String) return Boolean is
+      D : constant String (1 .. S'Length) := S;
+      Days : array (1 .. 12) of Positive := (31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31);
+      Year, Month, Day : Natural;
+   begin
+      if D'Length /= 10 then
+         return False;
+      end if;
+      for I in D'Range loop
+         if (if I in 5 | 8 then D (I) /= '-' else D (I) not in '0' .. '9') then
+            return False;
+         end if;
+      end loop;
+      Year := Natural'Value (D (1 .. 4));
+      Month := Natural'Value (D (6 .. 7));
+      Day := Natural'Value (D (9 .. 10));
+      if Year mod 4 = 0 and (Year mod 100 /= 0 or Year mod 400 = 0) then
+         Days (2) := 29;
+      end if;
+      return Year > 0 and then Month in Days'Range and then Day in 1 .. Days (Month);
+   end Valid_Date;
+
    procedure Validate (Path : String) is
       Start : Positive := Path'First;
 
@@ -39,7 +61,8 @@ package body Settings is
       Result : Config;
       Section : Unbounded_String;
       Number : Natural := 0;
-      Layout_Set, Label_Set, Link_Set, Footer_Set : Boolean := False;
+      Metadata_Set, Updated_Set : Boolean := False;
+      Numbering_Set, Layout_Set, Label_Set, Link_Set, Footer_Set : Boolean := False;
       URL_Set, Branch_Set, Prefix_Set, Revision_Set : Boolean := False;
       Theme_Set, Title_Set, Source_Set, Output_Set : Boolean := False;
 
@@ -96,6 +119,16 @@ package body Settings is
                end loop;
                Fail ("unterminated " & Key);
             end Assign;
+
+            procedure Toggle (Field : out Boolean; Seen : in out Boolean) is
+               Value : Unbounded_String;
+            begin
+               Assign (Value, Seen);
+               if Value /= "on" and Value /= "off" then
+                  Fail (Key & " must be on or off");
+               end if;
+               Field := Value = "on";
+            end Toggle;
          begin
             if Section = "book" and Key = "title" then
                Assign (Result.Title, Title_Set);
@@ -104,7 +137,16 @@ package body Settings is
             elsif Section = "build" and Key = "build-dir" then
                Assign (Result.Output, Output_Set);
             elsif Section = "reader" then
-               if Key = "layout" then
+               if Key = "section-numbering" then
+                  Toggle (Result.Section_Numbering, Numbering_Set);
+               elsif Key = "source-metadata" then
+                  Toggle (Result.Source_Metadata, Metadata_Set);
+               elsif Key = "updated" then
+                  Assign (Result.Updated, Updated_Set);
+                  if not Valid_Date (To_String (Result.Updated)) then
+                     Fail ("updated must be a valid date in YYYY-MM-DD form");
+                  end if;
+               elsif Key = "layout" then
                   Assign (Result.Layout, Layout_Set);
                   if Result.Layout /= "book" and Result.Layout /= "wiki" then
                      Fail ("layout must be book or wiki");

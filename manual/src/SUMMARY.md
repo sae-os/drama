@@ -7,6 +7,7 @@
 - [Reader navigation](navigation.md)
 # Writing
 - [Chapters and includes](writing.md)
+- [Technical guides](technical.md)
 - [Testing examples](testing.md)
 # Reference
 - [Commands and configuration](reference.md)
