@@ -5,3 +5,8 @@ path = [".gitignore", "README.md", "docs/**", "manual/book.toml", "manual/src/**
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 Sreehari Anil"
 SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = ["vendor/lucide/**"]
+SPDX-FileCopyrightText = ["2013-2023 Cole Bemis", "2022 Lucide Contributors"]
+SPDX-License-Identifier = "ISC AND MIT"

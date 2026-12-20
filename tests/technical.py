@@ -126,3 +126,11 @@ with tempfile.TemporaryDirectory() as tmp:
     template.write_text(slots + "{{metadata}}")
     for command in ("check", "build"):
         run(command, ok=False)
+
+    # Every distributed stylesheet carries the original notices and icons.
+    import base64
+    vendor = Path("vendor/lucide")
+    css = (index.parent / "reader.css").read_text()
+    assert (vendor / "NOTICE").read_text() in css
+    for icon in vendor.glob("*.svg"):
+        assert base64.b64encode(icon.read_bytes()).decode() in css
