@@ -42,6 +42,7 @@ test: build
 	python3 tests/preferences.py
 	python3 tests/search.py
 	node tests/search.js
+	node tests/preferences.js
 	sh tests/examples.sh
 	sh tests/reference.sh
 
