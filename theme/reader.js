@@ -107,6 +107,33 @@
     if (rail && matchMedia('(max-width: ' + width + 'rem)').matches) rail.open = false;
   }
 
+  for (const item of document.querySelectorAll('.chapters li')) {
+    const child = item.querySelector(':scope > ul');
+    if (!child) continue;
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'nav-toggle';
+    toggle.setAttribute('aria-label', 'Toggle section');
+    const active = Boolean(item.querySelector('[aria-current="page"]'));
+    const set = open => {
+      toggle.setAttribute('aria-expanded', String(open));
+      child.hidden = !open;
+    };
+    set(active || !item.parentElement.closest('li'));
+    toggle.addEventListener('click', () => set(child.hidden));
+    item.classList.add('nav-branch');
+    item.prepend(toggle);
+  }
+
+  for (const heading of document.querySelectorAll('main :is(h2, h3, h4, h5, h6)[id]')) {
+    const anchor = document.createElement('a');
+    anchor.className = 'heading-link';
+    anchor.href = '#' + heading.id;
+    anchor.textContent = '#';
+    anchor.setAttribute('aria-label', 'Permalink to ' + heading.textContent.trim());
+    heading.append(anchor);
+  }
+
   const sections = Array.from(document.querySelectorAll('.outline a[href^="#"]'),
     link => [link, document.getElementById(link.getAttribute('href').slice(1))])
     .filter(([, heading]) => heading);

@@ -7,17 +7,22 @@ package Settings is
       Section_Numbering : Boolean := False;
       Palette : Unbounded_String := To_Unbounded_String ("system");
       Can_Customize_Accent_Color : Boolean := False;
+      Allow_Palette : Boolean := True;
+      Allow_Font_Size : Boolean := True;
+      Allow_Width : Boolean := True;
       Source_Metadata : Boolean := False;
       Updated : Unbounded_String;
       Header_Label, Header_URL, Footer : Unbounded_String;
       Repository, Branch, Revision, Prefix : Unbounded_String;
+      Not_Found : Unbounded_String;
       Title  : Unbounded_String := To_Unbounded_String ("My Book");
       Source : Unbounded_String := To_Unbounded_String ("src");
       Output : Unbounded_String := To_Unbounded_String ("book");
    end record;
 
-   function Load return Config;
+   function Load (Output_Override : String := "") return Config;
    --  Reject unsafe components before using a relative filesystem path.
    procedure Validate (Path : String);
+   function Valid_Date (S : String) return Boolean;
    function Trim (S : String) return String;
 end Settings;

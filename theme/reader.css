@@ -38,6 +38,23 @@ a { color: var(--accent); text-underline-offset: .18em }
 :is(.chapters, .outline, .tools) a:hover, .chapters [aria-current], #results a:hover { background: var(--wash) }
 :is(.chapters, .outline, .tools) [aria-current] { box-shadow: inset 3px 0 var(--accent); font-weight: 650 }
 :is(.chapters, .outline, .tools) > a { margin: 0 .8rem 0 .6rem }
+.chapters li.nav-branch { position: relative; padding-inline-start: 1.25rem }
+.chapters .nav-toggle {
+  position: absolute; inset-inline-start: 0; top: .22rem;
+  width: 1.1rem; height: 1.1rem; padding: 0; border: 0; background: transparent;
+  color: var(--muted); cursor: pointer; font: .7rem/1 system-ui;
+  display: inline-grid; place-items: center;
+}
+.chapters .nav-toggle::before { content: "\25b8"; transition: transform .15s }
+.chapters .nav-toggle[aria-expanded="true"]::before { transform: rotate(90deg) }
+.chapters .nav-toggle:hover { color: var(--accent) }
+.heading-link {
+  margin-inline-start: .4em; opacity: 0; font-weight: 400; text-decoration: none;
+  color: var(--muted); transition: opacity .15s;
+}
+:is(h2, h3, h4, h5, h6):is(:hover, :focus-within) .heading-link,
+.heading-link:focus-visible { opacity: 1 }
+.heading-link:hover { color: var(--accent) }
 main { width: 100%; max-width: 44rem; padding-top: 2.7rem; overflow-wrap: anywhere }
 h1,h2,h3 { font-family: Georgia,serif; letter-spacing: -.025em; line-height: 1.17; margin: 1.7em 0 .55em }
 h1 { font-size: clamp(2em,5vw,3em) }
@@ -118,7 +135,7 @@ body.wiki { max-width: 108rem; padding-inline: 3vw }
   .wiki-layout > .chapters-rail { order: -2 }
 }
 @media print {
-  header, .skip, .layout > nav, .wiki-layout > details, .breadcrumbs, .tools, .outline { display: none }
+  header, .skip, .layout > nav, .wiki-layout > details, .breadcrumbs, .tools, .outline, .heading-link { display: none }
   .layout, .wiki-layout { display: block }
   main { max-width: none }
 }
@@ -186,6 +203,17 @@ blockquote[data-alert] {
 .section-number { font-weight: normal; font-variant-numeric: tabular-nums; margin-inline-end: .25em; }
 .layout > .reading { min-width: 0 }
 .source-metadata { font-size: .875rem; margin-block: 2rem; overflow-wrap: anywhere }
+aside.article-status {
+  margin: 0 0 1.25rem; padding: .75rem 1rem; border: 1px solid var(--line);
+  border-inline-start: .25rem solid var(--warm); border-radius: .3rem;
+  background: color-mix(in srgb, var(--warm) 10%, var(--paper)); color: var(--ink);
+  font-size: .92rem;
+}
+aside.article-status[data-status="deprecated"] {
+  border-inline-start-color: light-dark(#981826, #ff8982);
+  background: color-mix(in srgb, light-dark(#981826, #ff8982) 10%, var(--paper));
+}
+aside.article-status strong { color: var(--ink) }
 
 #appearance { font-size: .9rem; max-width: 100%; min-width: 0 }
 #appearance fieldset { border: none; border-top: 1px solid var(--line); margin: .7rem 0; padding: .25rem; min-width: 0 }

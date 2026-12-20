@@ -3,7 +3,9 @@ with Web_Links;
 with Templates;
 with Reader;
 with Spans;
+with Blocks;
 with Documents;
+with Includes;
 with Publication;
 with Chapters; use Chapters;
 with Settings;
@@ -97,7 +99,8 @@ package body Books is
 
    --  Retain just the last relative prefix to bound memory on deep books.
    procedure Prepare_Menu
-     (Contents : Lists.Vector; Page, Prefix : String; Menu : in out Chapter_Menu)
+     (Contents : Lists.Vector; Page, Prefix : String; Menu : in out Chapter_Menu;
+      Root_Relative : Boolean := False)
    is
       Depth : Natural := 0;
       Started : Boolean := False;
@@ -136,7 +139,8 @@ package body Books is
                Append (Menu.HTML, "<a ");
                Menu.Offsets.Append (Length (Menu.HTML));
                Append (Menu.HTML, "href=""");
-               Text (Relative (Page, To_String (Node.Page)));
+               Text ((if Root_Relative then "/" & To_String (Node.Page)
+                      else Relative (Page, To_String (Node.Page))));
                Append (Menu.HTML, """>");
                Text (To_String (Node.Label));
                Append (Menu.HTML, "</a>");
@@ -149,13 +153,18 @@ package body Books is
 
    procedure Render_Page
      (Config : Settings.Config; Contents : Lists.Vector; Current : Item;
-      Position : Location; Menu : in out Chapter_Menu; Chapter_Number : Positive;
-      Layout : Templates.Lists.Vector; Page : String; Document : Spans.Lists.Vector)
+      Position : Location; Menu : in out Chapter_Menu; Chapter_Number : Natural;
+      Layout : Templates.Lists.Vector; Page : String; Document : Spans.Lists.Vector;
+      Root_Relative : Boolean := False)
    is
       use Ada.Text_IO;
       Target : constant String := To_String (Config.Output) & "/" & Page;
       Output : File_Type;
-      Prefix : constant String := Relative (Page, "_drama/");
+      Prefix : constant String :=
+        (if Root_Relative then "/_drama/" else Relative (Page, "_drama/"));
+
+      function Link_To (Dest : String) return String is
+        (if Root_Relative then "/" & Dest else Relative (Page, Dest));
 
       function Has (Name : String) return Boolean is
         (Config.Theme_Dir /= "" and then
@@ -173,7 +182,7 @@ package body Books is
          procedure Link (Target, Label, Attributes : String) is
          begin
             Put (Output, "<a " & Attributes & "href=""");
-            Text (Relative (Page, Target));
+            Text (Link_To (Target));
             Put (Output, """>");
             Text (Label);
             Put (Output, "</a>");
@@ -182,10 +191,9 @@ package body Books is
          Put_Line (Output, "<nav aria-label=""Chapters"" class=""chapters""><ul>");
          --  Only the active link differs between pages at the same depth.
          if Menu.Prefix /= Prefix then
-            Prepare_Menu (Contents, Page, Prefix, Menu);
+            Prepare_Menu (Contents, Page, Prefix, Menu, Root_Relative);
          end if;
          declare
-            Split : constant Natural := Menu.Offsets (Chapter_Number);
             procedure Write_Range (First, Last : Natural) is
                Start : Natural := First;
                Stop : Natural;
@@ -197,9 +205,17 @@ package body Books is
                end loop;
             end Write_Range;
          begin
-            Write_Range (1, Split);
-            Put (Output, "aria-current=""page"" ");
-            Write_Range (Split + 1, Length (Menu.HTML));
+            if Chapter_Number = 0 then
+               Write_Range (1, Length (Menu.HTML));
+            else
+               declare
+                  Split : constant Natural := Menu.Offsets (Chapter_Number);
+               begin
+                  Write_Range (1, Split);
+                  Put (Output, "aria-current=""page"" ");
+                  Write_Range (Split + 1, Length (Menu.HTML));
+               end;
+            end if;
          end;
          if Position.Previous /= "" then
             Link (To_String (Position.Previous), "Previous", "rel=""prev"" ");
@@ -229,7 +245,7 @@ package body Books is
          if Kind = Spans.External or else Hash = 1 then
             Text (URL);
          else
-            Text (Relative (Page, Dest));
+            Text (Link_To (Dest));
             if Hash /= 0 then
                Text (URL (Hash .. URL'Last));
             end if;
@@ -251,6 +267,15 @@ package body Books is
                    & To_String (Config.Palette) & """>");
          if Config.Can_Customize_Accent_Color then
             Put_Line (Output, "<meta name=""drama-accent-customizable"" content=""on"">");
+         end if;
+         if not Config.Allow_Palette then
+            Put_Line (Output, "<meta name=""drama-allow-palette"" content=""off"">");
+         end if;
+         if not Config.Allow_Font_Size then
+            Put_Line (Output, "<meta name=""drama-allow-size"" content=""off"">");
+         end if;
+         if not Config.Allow_Width then
+            Put_Line (Output, "<meta name=""drama-allow-width"" content=""off"">");
          end if;
          Put_Line (Output, "<link rel=""stylesheet"" href=""" & Prefix & "reader.css"">");
          Put_Line (Output, "<script defer src=""" & Prefix & "index.js""></script>");
@@ -274,7 +299,7 @@ package body Books is
       procedure Header is
       begin
          Put_Line (Output, "<a class=""skip"" href=""#drama-main"">Skip to content</a>");
-         Put (Output, "<header><a class=""home"" href=""" & Relative (Page, "index.html") & """>");
+         Put (Output, "<header><a class=""home"" href=""" & Link_To ("index.html") & """>");
          if Has ("logo.svg") then
             Put (Output, "<img alt="""" src=""" & Prefix & "theme/logo.svg"">");
          end if;
@@ -305,10 +330,35 @@ package body Books is
          end if;
       end Section_Number;
 
+      Page_Meta : constant Includes.Metadata :=
+        (if Current.Source /= "" then
+            Includes.Read_Metadata (To_String (Config.Source), To_String (Current.Source))
+         else (others => Null_Unbounded_String));
+
+      procedure Article_Status is
+         S : constant String := To_String (Page_Meta.Status);
+      begin
+         if S = "" then
+            return;
+         end if;
+         Put (Output, "<aside class=""article-status"" data-status=""" & S & """ role=""note"">");
+         if S = "stub" then
+            Put (Output, "<strong>Stub article</strong> &mdash; This article is a stub and still being written.");
+         elsif S = "draft" then
+            Put (Output, "<strong>Draft</strong> &mdash; This article is a draft and may change significantly.");
+         elsif S = "incomplete" then
+            Put (Output, "<strong>Incomplete</strong> &mdash; This article is incomplete and needs additional detail.");
+         elsif S = "deprecated" then
+            Put (Output, "<strong>Deprecated</strong> &mdash; This article describes deprecated behavior.");
+         end if;
+         Put_Line (Output, "</aside>");
+      end Article_Status;
+
       procedure Article is
          Index : Natural := 0;
       begin
          Put_Line (Output, "<main id=""drama-main"" tabindex=""-1"">");
+         Article_Status;
          for Node of Document loop
             declare
                S : constant String := To_String (Node.Value);
@@ -339,7 +389,8 @@ package body Books is
       function Pinned_Path return String is ("blob/" & Revision & Source);
 
       procedure Metadata is
-         Date : constant String := To_String (Config.Updated);
+         Date : constant String :=
+           To_String (if Page_Meta.Updated /= "" then Page_Meta.Updated else Config.Updated);
       begin
          if Date = "" and Revision = "" then
             return;
@@ -387,6 +438,9 @@ package body Books is
 
       procedure Breadcrumbs is
       begin
+         if Position.Trail.Is_Empty then
+            return;
+         end if;
          Put (Output, "<nav aria-label=""Breadcrumbs"" class=""breadcrumbs""><ol>");
          for Node of Position.Trail loop
             if Node = Current then
@@ -486,12 +540,11 @@ package body Books is
    begin
       Publication.Theme_Files (To_String (Config.Theme_Dir), To_String (Config.Source));
       return Templates.Load (To_String (Config.Theme_Dir), Config.Layout = "wiki",
-                             Config.Footer /= "", Config.Source_Metadata and then
-                               (Config.Updated /= "" or Config.Revision /= ""));
+                             Config.Footer /= "", Config.Source_Metadata);
    end Layout_For;
 
-   procedure Build is
-      Config : constant Settings.Config := Settings.Load;
+   procedure Build (Output_Override : String := "") is
+      Config : constant Settings.Config := Settings.Load (Output_Override);
       Layout : constant Templates.Lists.Vector := Layout_For (Config);
       Contents : constant Lists.Vector := Read (To_String (Config.Source));
       Book : constant Documents.Pages.Map := Documents.Load (To_String (Config.Source), Contents);
@@ -525,6 +578,23 @@ package body Books is
                end;
             end if;
          end loop;
+         if Config.Not_Found /= "" then
+            declare
+               NF_Path : constant String := To_String (Config.Not_Found);
+               NF_Doc : constant Spans.Lists.Vector :=
+                 Spans.Parse (Blocks.Read (To_String (Config.Source), NF_Path));
+               NF_Item : constant Item :=
+                 (Chapter, 0, To_Unbounded_String ("Not Found"),
+                  Config.Not_Found, To_Unbounded_String ("404.html"));
+               Empty_Pos : Location;
+            begin
+               if Book.Contains ("404.html") then
+                  raise Ada.Text_IO.Data_Error with "404.html conflicts with an existing chapter";
+               end if;
+               Render_Page (Temporary, Contents, NF_Item, Empty_Pos, Menu, 0,
+                            Layout, "404.html", NF_Doc, Root_Relative => True);
+            end;
+         end if;
          Reader.Write (Staging, Contents, Book);
          Publication.Theme_Files (To_String (Config.Theme_Dir), To_String (Config.Source), Staging);
          Publication.Publish (To_String (Config.Source), Staging, Root);
@@ -539,7 +609,7 @@ package body Books is
       Config : constant Settings.Config := Settings.Load;
       Layout : constant Templates.Lists.Vector := Layout_For (Config);
    begin
-      Documents.Check (To_String (Config.Source));
+      Documents.Check (To_String (Config.Source), To_String (Config.Not_Found));
    end Check;
 
    procedure Clean is

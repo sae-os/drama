@@ -7,5 +7,5 @@ package Documents is
      (String, Spans.Lists.Vector, "=" => Spans.Lists."=");
 
    function Load (Root : String; Contents : Chapters.Lists.Vector) return Pages.Map;
-   procedure Check (Root : String);
+   procedure Check (Root : String; Not_Found : String := "");
 end Documents;

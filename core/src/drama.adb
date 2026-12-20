@@ -9,10 +9,15 @@ with Ada.Command_Line; use Ada.Command_Line;
 with Ada.Text_IO; use Ada.Text_IO;
 
 procedure Drama is
-   Usage : constant String := "Usage: drama init | build | check | test [--run] | serve [--port N] | clean | --help | --version";
+   Usage : constant String := "Usage: drama init | build [--output DIR] | check | test [--run] | serve [--port N] | clean | --help | --version";
 begin
    if Argument_Count = 2 and then Argument (1) = "test" and then Argument (2) = "--run" then
       Examples.Test (Execute => True);
+   elsif Argument_Count = 3 and then Argument (1) = "build" and then Argument (2) = "--output" then
+      if Argument (3) = "" then
+         raise Data_Error with "empty output directory";
+      end if;
+      Books.Build (Argument (3));
    elsif Argument_Count = 3 and then Argument (1) = "serve" and then Argument (2) = "--port" then
       declare
          subtype Port_Number is Natural range 0 .. 65_535;

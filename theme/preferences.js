@@ -2,15 +2,25 @@
   const panel = document.getElementById('appearance');
   if (!panel) return;
   const root = document.documentElement;
+  const meta = name => document.querySelector('meta[name="' + name + '"]')?.content;
   const defaults = {
-    palette: document.querySelector('meta[name="drama-palette"]').content,
+    palette: meta('drama-palette') || 'system',
     size: 'standard', width: 'standard'
   };
+  const allowed = {
+    palette: meta('drama-allow-palette') !== 'off',
+    size: meta('drama-allow-size') !== 'off',
+    width: meta('drama-allow-width') !== 'off'
+  };
+  const allowAccent = meta('drama-accent-customizable') === 'on';
   const {choices, saved, save} = dramaPreferences(document.currentScript.src);
   const radios = [];
   function apply() {
-    const state = {...defaults, ...saved};
-    for (const key of Object.keys(defaults)) root.dataset[key] = state[key];
+    const state = {...defaults};
+    for (const key of Object.keys(defaults)) {
+      if (allowed[key] && saved[key]) state[key] = saved[key];
+      root.dataset[key] = state[key];
+    }
     paint();
     for (const radio of radios) radio.checked = state[radio.name] === radio.value;
   }
@@ -36,10 +46,9 @@
     panel.append(field);
   }
 
-  group('palette', 'Palette', choices.palette);
-  group('size', 'Text size', choices.size);
-  group('width', 'Reading width', choices.width);
-  const allowAccent = document.querySelector('meta[name="drama-accent-customizable"]')?.content === 'on';
+  if (allowed.palette) group('palette', 'Palette', choices.palette);
+  if (allowed.size) group('size', 'Text size', choices.size);
+  if (allowed.width) group('width', 'Reading width', choices.width);
   let picker, value, message, probe;
   if (allowAccent) {
     picker = document.createElement('input');
@@ -88,6 +97,7 @@
     panel.append(control);
   }
 
+  const anyAllowed = allowed.palette || allowed.size || allowed.width || allowAccent;
   if (allowAccent) {
     picker.addEventListener('input', () => {
       saved.accent = picker.value;
@@ -96,8 +106,8 @@
     });
     button('Reset accent', false);
   }
-  button('Reset all', true);
+  if (anyAllowed) button('Reset all', true);
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paint);
   apply();
-  panel.hidden = false;
+  if (anyAllowed) panel.hidden = false;
 })();

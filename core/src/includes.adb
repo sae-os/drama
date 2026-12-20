@@ -1,3 +1,4 @@
+with Ada.Characters.Handling;
 with Source_Line;
 with Ada.Strings.Fixed; use Ada.Strings.Fixed;
 with Ada.Text_IO; use Ada.Text_IO;
@@ -6,6 +7,83 @@ with GNAT.OS_Lib;
 with Settings;
 
 package body Includes is
+   function Unquote (S : String) return String is
+      T : constant String := Settings.Trim (S);
+   begin
+      if T'Length >= 2 and then T (T'First) in '"' | ''' and then T (T'Last) = T (T'First) then
+         return Settings.Trim (T (T'First + 1 .. T'Last - 1));
+      end if;
+      return T;
+   end Unquote;
+
+   function Read_Metadata (Root, Chapter : String) return Metadata is
+      Path : constant String := Root & "/" & Chapter;
+      Input : File_Type;
+      Result : Metadata;
+      Has_Key : Boolean := False;
+      Number : Natural := 0;
+
+      procedure Fail (Message : String) with No_Return is
+      begin
+         Close (Input);
+         raise Data_Error with Path & ":" & Settings.Trim (Number'Image) & ": " & Message;
+      end Fail;
+   begin
+      Settings.Validate (Path);
+      Open (Input, In_File, Path);
+      if not End_Of_File (Input) and then Settings.Trim (Source_Line (Input)) = "---" then
+         Number := 1;
+         while not End_Of_File (Input) loop
+            declare
+               Line : constant String := Settings.Trim (Source_Line (Input));
+            begin
+               Number := Number + 1;
+               if Line in "---" | "..." then
+                  Close (Input);
+                  if Has_Key then
+                     return Result;
+                  end if;
+                  return (others => Null_Unbounded_String);
+               elsif Line /= "" and then Line (Line'First) /= '#' then
+                  declare
+                     Colon : constant Natural := Index (Line, ":");
+                  begin
+                     if Colon < Line'First + 1 then
+                        exit when not Has_Key;
+                     else
+                        Has_Key := True;
+                        declare
+                           Key : constant String :=
+                             Ada.Characters.Handling.To_Lower
+                               (Settings.Trim (Line (Line'First .. Colon - 1)));
+                           Val : constant String := Unquote (Line (Colon + 1 .. Line'Last));
+                        begin
+                           if Key = "status" and then Val /= "" then
+                              declare
+                                 Lower : constant String := Ada.Characters.Handling.To_Lower (Val);
+                              begin
+                                 if Lower not in "stub" | "draft" | "incomplete" | "deprecated" then
+                                    Fail ("unknown article status: " & Val);
+                                 end if;
+                                 Result.Status := To_Unbounded_String (Lower);
+                              end;
+                           elsif Key = "updated" and then Val /= "" then
+                              if not Settings.Valid_Date (Val) then
+                                 Fail ("updated must be a valid date in YYYY-MM-DD form");
+                              end if;
+                              Result.Updated := To_Unbounded_String (Val);
+                           end if;
+                        end;
+                     end if;
+                  end;
+               end if;
+            end;
+         end loop;
+      end if;
+      Close (Input);
+      return (others => Null_Unbounded_String);
+   end Read_Metadata;
+
    procedure Read
      (Root, Chapter : String;
       Consume : access procedure (Text : String; Line : Positive))

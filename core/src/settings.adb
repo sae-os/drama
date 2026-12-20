@@ -57,14 +57,16 @@ package body Settings is
       Check (Path'Last);
    end Validate;
 
-   function Load return Config is
+   function Load (Output_Override : String := "") return Config is
       File : File_Type;
       Result : Config;
       Section : Unbounded_String;
       Number : Natural := 0;
       Palette_Set, Accent_Set, Metadata_Set, Updated_Set : Boolean := False;
+      Allow_Palette_Set, Allow_Font_Size_Set, Allow_Width_Set : Boolean := False;
       Numbering_Set, Layout_Set, Label_Set, Link_Set, Footer_Set : Boolean := False;
       URL_Set, Branch_Set, Prefix_Set, Revision_Set : Boolean := False;
+      Not_Found_Set : Boolean := False;
       Theme_Set, Title_Set, Source_Set, Output_Set : Boolean := False;
 
       procedure Fail (Reason : String) is
@@ -174,6 +176,18 @@ package body Settings is
                else
                   Fail ("unknown reader setting: " & Key);
                end if;
+            elsif Section = "appearance" then
+               if Key = "allow-accent" then
+                  Toggle (Result.Can_Customize_Accent_Color, Accent_Set);
+               elsif Key = "allow-palette" then
+                  Toggle (Result.Allow_Palette, Allow_Palette_Set);
+               elsif Key = "allow-font-size" then
+                  Toggle (Result.Allow_Font_Size, Allow_Font_Size_Set);
+               elsif Key = "allow-width" then
+                  Toggle (Result.Allow_Width, Allow_Width_Set);
+               else
+                  Fail ("unknown appearance setting: " & Key);
+               end if;
             elsif Section = "repository" then
                if Key = "url" then
                   Assign (Result.Repository, URL_Set);
@@ -202,6 +216,15 @@ package body Settings is
                else
                   Fail ("unknown repository setting: " & Key);
                end if;
+            elsif Section = "errors" then
+               if Key = "not-found" then
+                  Assign (Result.Not_Found, Not_Found_Set);
+                  if Trim (To_String (Result.Not_Found)) = "" then
+                     Fail ("empty not-found path");
+                  end if;
+               else
+                  Fail ("unknown errors setting: " & Key);
+               end if;
             elsif Section = "theme" then
                if Key /= "directory" then
                   Fail ("unknown theme setting: " & Key);
@@ -227,11 +250,17 @@ package body Settings is
       if (Branch_Set or Revision_Set or Prefix_Set) and not URL_Set then
          Fail ("missing repository url");
       end if;
+      if Output_Override /= "" then
+         Result.Output := To_Unbounded_String (Output_Override);
+      end if;
       declare
          Src : constant String := To_String (Result.Source);
          Outdir : constant String := To_String (Result.Output);
       begin
          Validate (Src);
+         if Not_Found_Set then
+            Validate (Src & "/" & To_String (Result.Not_Found));
+         end if;
          if Theme_Set then
             declare
                Dir : constant String := To_String (Result.Theme_Dir);

@@ -39,6 +39,21 @@ with tempfile.TemporaryDirectory() as directory:
     build('can_customize_accent_color="yes"', False)
     build('can_customize_accent_color="on"\ncan_customize_accent_color="off"', False)
 
+    def build_raw(extra, valid=True):
+        config.write_text(base + "\n" + extra + "\n")
+        for command in ("check", "build"):
+            run(command, valid)
+        if valid:
+            return (root / "book/index.html").read_text()
+
+    html = build_raw('[appearance]\nallow-accent="on"\nallow-palette="off"\nallow-font-size="off"\nallow-width="off"')
+    assert 'name="drama-accent-customizable" content="on"' in html
+    assert 'name="drama-allow-palette" content="off"' in html
+    assert 'name="drama-allow-size" content="off"' in html
+    assert 'name="drama-allow-width" content="off"' in html
+    build_raw('[appearance]\nunknown="on"', False)
+    build_raw('[reader]\ncan_customize_accent_color="on"\n[appearance]\nallow-accent="off"', False)
+
     panel = '<details id="appearance" hidden>'
     book = build()
     assert panel in book.split("</header>")[0]
