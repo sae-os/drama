@@ -3,6 +3,7 @@
 set -eu
 drama="$PWD/core/bin/drama"
 fixture="$PWD/tests/field-notes.md"
+skin="$PWD/docs/field-theme"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
@@ -57,3 +58,20 @@ grep -q 'class="katex"' rendered.dom
 grep -q '<iframe .*title="Mermaid diagram"' rendered.dom
 grep -q '<msub>' rendered.dom
 grep -q '<mtable' rendered.dom
+
+cd "$tmp"
+cp -R "$skin" skin
+printf '\n[build]\nbuild-dir="themed"\n[theme]\ndirectory="skin"\n' >>book.toml
+cat >skin/theme.js <<'JS'
+const outline = document.querySelector('.reading nav a');
+if (outline.hash === '#second' &&
+    getComputedStyle(outline.closest('nav')).borderLeftWidth === '3px' &&
+    !document.querySelector('#search').hidden &&
+    performance.getEntriesByType('resource').every(r => r.name.startsWith('file:'))) {
+  document.body.dataset.theme = 'ready';
+}
+JS
+"$drama" build
+chromium --headless --disable-background-networking --no-first-run \
+    --user-data-dir="$tmp/profile-theme" --dump-dom "file://$PWD/themed/sub/chapter.html" > theme.dom
+grep -q 'data-theme="ready"' theme.dom

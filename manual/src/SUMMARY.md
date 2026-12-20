@@ -2,6 +2,7 @@
 # Getting started
 - [Your first book](first.md)
 - [Local preview](preview.md)
+- [Local themes](themes.md)
 # Writing
 - [Chapters and includes](writing.md)
 - [Testing examples](testing.md)

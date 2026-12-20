@@ -15,7 +15,7 @@ to let the operating system pick an available port.
 
 ## Edit a chapter
 
-The server watches the source directory and `book.toml`. It groups rapid
+The server watches the source and theme directories and `book.toml`. It groups rapid
 saves into one build. Connected browsers reload after a successful build.
 If a chapter is missing, restore it or fix its summary entry and save again.
 
