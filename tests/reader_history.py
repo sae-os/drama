@@ -1,8 +1,13 @@
 """Drive a real Back navigation without Chromium's virtual clock."""
 import json
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
+import shutil
 import time
 from urllib.request import Request, urlopen
 
@@ -26,6 +31,27 @@ def active(expected):
     raise AssertionError((expected, value))
 
 
+def follow(base):
+    request(session + "/url", {"url": base})
+    def keys(value):
+        request(session + "/actions", {"actions": [{
+            "type": "key", "id": "keyboard",
+            "actions": [{"type": op, "value": key}
+                        for key in value for op in ("keyDown", "keyUp")]}]})
+
+    keys("/getpgrp()")
+    keys("\ue015\ue015\ue007")  # Down, Down, Enter
+    active("#lookup-2")
+    assert request(session + "/url") == base + "#lookup-2"
+    keys("/beacon observations\ue007")
+    for _ in range(60):
+        if request(session + "/url").endswith("/introduction.html#beacon-observations"):
+            break
+        time.sleep(0.05)
+    else:
+        raise AssertionError("search did not reach the first chapter")
+
+
 driver = subprocess.Popen(["chromedriver", "--port=0"], stdout=subprocess.PIPE, text=True)
 session = None
 try:
@@ -43,6 +69,17 @@ try:
     active("#details")
     request(session + "/back", {})
     active("#second")
+    follow(url)
+    site = tempfile.TemporaryDirectory()
+    shutil.copytree(Path.cwd().parent, Path(site.name) / "themed")
+    handler = partial(SimpleHTTPRequestHandler, directory=site.name)
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+        Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            follow(f"http://127.0.0.1:{server.server_port}/themed/sub/chapter.html")
+        finally:
+            server.shutdown()
+            site.cleanup()
 finally:
     try:
         if session:

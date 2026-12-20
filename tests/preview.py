@@ -100,14 +100,28 @@ with tempfile.TemporaryDirectory() as tmp:
             assert status == 200 and b"Update 5" in body, (
                 f"{status=}, {count=}, {elapsed=:.3f}, page={body[-350:]!r}"
             )
+            index = "/_drama/index.js"
+            last_good = request(index)[2]
+            assert b"update-5" in last_good and b"Welcome to your book" not in last_good
             summary = src / "SUMMARY.md"
             original = summary.read_text()
             summary.write_text(original + "- [Broken](broken.md)\n")
             quiet()
             assert b"Update 5" in request("/")[2]
+            assert request(index)[2] == last_good
             (src / "broken.md").write_text("# Recovered\n")
             reload()
             assert b"Recovered" in request("/broken.html")[2]
+            assert b"broken.html" in request(index)[2]
+            (src / "renamed.md").write_text("# Renamed heading\n")
+            renamed_summary = summary.read_text().replace("broken.md", "renamed.md")
+            summary.write_text(renamed_summary)
+            reload()
+            updated = request(index)[2]
+            assert b"renamed-heading" in updated and b"broken.html" not in updated
+            summary.write_text(original)
+            reload()
+            assert request(index)[2] == last_good
             config.write_text(config.read_text().replace("out/site", "alternate"))
             reload()
             assert (root / "alternate/index.html").exists()
