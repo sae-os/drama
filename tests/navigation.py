@@ -154,3 +154,43 @@ with tempfile.TemporaryDirectory() as tmp:
         assert content.count('aria-current="page"') == 1
         assert f'aria-current="page" href="{prefix}{name}.html">A &amp; B {i}</a>' in content
         assert f'href="{prefix}sub/end.html"' in content
+
+# Linked parts are references, never extra chapters. No scripts are needed.
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp)
+    run("init")
+    src = root / "src"
+    (root / "book.toml").write_text('[book]\ntitle="A & B"\n[reader]\nlayout="wiki"\n')
+    (src / "guide").mkdir()
+    (src / "guide/README.md").write_text("# Start\n\n## Installation\n")
+    (src / "guide/child.md").write_text("# Child\n")
+    summary = src / "SUMMARY.md"
+    text = """# Summary
+- [Home](introduction.md)
+# [Read & learn](guide/README.md#installation)
+- [Guide](guide/README.md)
+  - [Child](guide/child.md)
+# [Help](introduction.md)
+- [Support](support.md)
+"""
+    (src / "support.md").write_text("# Support\n")
+    summary.write_text(text)
+    run("check")
+    run("build")
+    assert trail("index.html") == '<li aria-current="page">Home</li>'
+    assert trail("guide/child.html") == (
+        '<li><a href="../index.html">A &amp; B</a></li>'
+        '<li><a href="../guide/index.html#installation">Read &amp; learn</a></li>'
+        '<li><a href="../guide/index.html">Guide</a></li>'
+        '<li aria-current="page">Child</li>')
+    assert 'href="introduction.html">Help</a>' in trail("support.html")
+    assert 'rel="next" href="guide/index.html"' in page()
+    before = page("guide/child.html")
+    (src / "unlisted.md").write_text("# Unpublished\n")
+    for target in ("guide/README.md#missing", "guide/README.md#", "unlisted.md",
+                   "missing.md", "https://example.org/a.md", "../escape.md",
+                   "guide/README.md?query", "#installation", ""):
+        summary.write_text(text.replace("guide/README.md#installation", target))
+        for command in ("check", "build"):
+            run(command, False)
+        assert page("guide/child.html") == before

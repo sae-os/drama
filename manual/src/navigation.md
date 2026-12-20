@@ -22,8 +22,32 @@ The header link and plain text footer are optional in either layout.
 Supply both link fields together. Use a direct HTTPS address with a DNS
 hostname and a simple path, without credentials, query or fragment.
 
-Breadcrumbs show parts and draft ancestors as text. Published ancestors
-link to their pages. The outline follows heading levels and uses the same
+## Link a category to an overview
+
+In `SUMMARY.md`, a part heading can point to a published chapter or one
+of its headings. For example, if `home.md` contains `## Development`:
+
+~~~markdown
+# Summary
+- [Home](home.md)
+# [Development](home.md#development)
+- [Setup](guides/setup.md)
+  - [Debugging](guides/debugging.md)
+~~~
+
+On Debugging, the trail links the book title to the homepage, Development
+to its overview, and Setup to the parent chapter. The current page stays
+plain text. The links work without JavaScript, including from nested pages.
+
+Paths are relative to the summary. The target must appear as a published
+chapter somewhere in the summary. A category link adds no chapter to the
+reading order. Both `drama check` and `drama build` reject missing targets
+and anchors. Plain headings such as `# Development` and draft ancestors
+remain text.
+
+## Page outline
+
+The outline follows heading levels and uses the same
 anchors as the article. A skipped level attaches to the nearest higher
 heading. No extra heading is needed.
 
