@@ -130,11 +130,21 @@ with tempfile.TemporaryDirectory() as tmp:
     # Per-page frontmatter status and updated date.
     config.write_text(base + enable)
     html = render("---\nstatus: stub\nupdated: 2026-12-20\n---\n\n# Draft Page\n")
-    assert 'class="article-status" data-status="stub"' in html
-    assert 'Stub article' in html
     assert 'Edition <time datetime="2026-12-20">2026-12-20</time>' in html
-    for kind in ("draft", "incomplete", "deprecated"):
-        assert f'data-status="{kind}"' in render(f"---\nstatus: {kind}\n---\n\n# P\n")
+    styles = (index.parent / "reader.css").read_text()
+    assert "aside.article-status strong::before" in styles
+    for kind, label, icon in (
+        ("stub", "Stub article", "file"),
+        ("draft", "Draft", "pencil"),
+        ("incomplete", "Incomplete", "file-pen-line"),
+        ("deprecated", "Deprecated", "archive"),
+    ):
+        html = render(f"---\nstatus: {kind}\n---\n\n# P\n")
+        assert (f'<aside class="article-status" data-status="{kind}" role="note">'
+                f'<strong>{label}</strong> This article') in html
+        assert f'aside.article-status[data-status="{kind}"] {{ --alert-icon: var(--icon-{icon}) }}' in styles
+        assert f'--icon-{icon}: url("data:image/svg+xml;base64,' in styles
+    assert 'class="article-status"' not in render("# Plain\n")
     for bad_fm in ("status: bogus\n", "updated: 2026-99-99\n"):
         chapter.write_text(f"---\n{bad_fm}---\n\n# Bad\n")
         for command in ("check", "build"):

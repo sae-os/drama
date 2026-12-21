@@ -343,13 +343,13 @@ package body Books is
          end if;
          Put (Output, "<aside class=""article-status"" data-status=""" & S & """ role=""note"">");
          if S = "stub" then
-            Put (Output, "<strong>Stub article</strong> &mdash; This article is a stub and still being written.");
+            Put (Output, "<strong>Stub article</strong> This article is a stub and still being written.");
          elsif S = "draft" then
-            Put (Output, "<strong>Draft</strong> &mdash; This article is a draft and may change significantly.");
+            Put (Output, "<strong>Draft</strong> This article is a draft and may change significantly.");
          elsif S = "incomplete" then
-            Put (Output, "<strong>Incomplete</strong> &mdash; This article is incomplete and needs additional detail.");
+            Put (Output, "<strong>Incomplete</strong> This article is incomplete and needs additional detail.");
          elsif S = "deprecated" then
-            Put (Output, "<strong>Deprecated</strong> &mdash; This article describes deprecated behavior.");
+            Put (Output, "<strong>Deprecated</strong> This article describes deprecated behavior.");
          end if;
          Put_Line (Output, "</aside>");
       end Article_Status;
