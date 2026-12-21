@@ -1,11 +1,10 @@
 """Render one static preview with the Nix-provided font and resvg."""
-import base64
+from io import BytesIO
+from PIL import Image, ImageDraw, ImageFont, ImageColor, ImageOps
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
-import textwrap
-import unicodedata
 from xml.etree import ElementTree as ET
 
 
@@ -18,7 +17,7 @@ def render(svg):
         ).stdout
 
 
-def logo_data(path):
+def read_logo(path):
     data = Path(path).read_bytes()
     if path.lower().endswith(".svg"):
         # Permit embedded PNGs (including the SaeWiki mark), never file references.
@@ -33,45 +32,91 @@ def logo_data(path):
                     ("#", "data:image/png;base64,")
                 ):
                     raise ValueError("external logo resource")
-        tree.set("width", "128")
-        tree.set("height", "128")
+        tree.set("width", "512")
+        tree.set("height", "512")
         data = render(ET.tostring(tree))
     if not data.startswith(b"\x89PNG\r\n\x1a\n"):
         raise ValueError("expected a PNG or SVG logo")
-    return "data:image/png;base64," + base64.b64encode(data).decode("ascii")
+    return Image.open(BytesIO(data)).convert("RGBA")
 
 
-def lines(value, width, count):
-    # Reserve extra space for wide characters and long unbroken titles.
-    value = " ".join(value.split())
-    if any(unicodedata.east_asian_width(c) in ("W", "F") for c in value):
-        width //= 2
-    return textwrap.wrap(value, width, max_lines=count, placeholder="…")
+def wrap(value, face, width, limit):
+    """Fit whole words, splitting only tokens wider than a line."""
+    rest = " ".join(value.split())
+    rows = []
+    while rest and len(rows) < limit:
+        low, high = 0, min(len(rest), 256)
+        while low < high:
+            mid = (low + high + 1) // 2
+            if face.getlength(rest[:mid]) <= width:
+                low = mid
+            else:
+                high = mid - 1
+        stop = max(1, low)
+        if stop < len(rest) and rest[stop] != " ":
+            stop = max(0, rest.rfind(" ", 0, stop)) or stop
+        rows.append(rest[:stop].rstrip())
+        rest = rest[stop:].lstrip()
+    if rest:
+        while rows[-1] and face.getlength(rows[-1] + "…") > width:
+            rows[-1] = rows[-1][:-1]
+        rows[-1] = rows[-1].rstrip() + "…"
+    return rows
 
 
-def fit(value, size):
-    # DejaVu Sans has wide glyphs such as W. Measure conservatively.
-    units = sum(1 if unicodedata.east_asian_width(c) in ("W", "F")
-                or c in "MW@%" else .79 for c in value)
-    return min(size, int(990 / max(units, 1)))
+def compose(book, title, description, bg, fg, accent, logo):
+    regular = Path(font)
+    bold = regular.with_name("DejaVuSans-Bold.ttf")
+    canvas = Image.new("RGB", (1200, 630), bg)
+    pen = ImageDraw.Draw(canvas)
+    mark = read_logo(logo) if logo != "-" else None
 
+    def mix(color, amount):
+        return tuple(round(a + (b - a) * amount)
+                     for a, b in zip(ImageColor.getrgb(bg), ImageColor.getrgb(color)))
 
-def text(x, y, size, fill, value):
-    ET.SubElement(canvas, "text", x=str(x), y=str(y), fill=fill,
-                  **{"font-size": str(fit(value, size)), "font-family": "DejaVu Sans"}).text = value
+    # Fade the grid towards the text column.
+    for x in range(610, 1200, 24):
+        for y in range(16, 630, 24):
+            pen.rectangle((x, y, x + 2, y + 2), fill=mix(accent, (x - 610) / 2000))
+    pen.rectangle((0, 0, 12, 629), fill=accent)
+    left = 76
+    watermark = mark is not None and mark.getchannel("A").getextrema()[0] == 0
+    if mark:
+        if watermark:
+            ghost = ImageOps.contain(mark.getchannel("A"), (400, 400))
+            # Only tint a transparent silhouette. Opaque logos stay in the header.
+            tint = Image.new("RGB", ghost.size, mix(accent, .32))
+            canvas.paste(tint, (980 - ghost.width // 2, 315 - ghost.height // 2), ghost)
+        badge = ImageOps.contain(mark, (90, 90), Image.Resampling.LANCZOS)
+        canvas.paste(badge, (left + 35 - badge.width // 2, 100 - badge.height // 2), badge)
+
+    brand = ImageFont.truetype(bold, 35)
+    label = wrap(book, brand, 640, 1)
+    pen.text((left + 94 if mark else left, 100), "".join(label),
+             font=brand, fill=accent, anchor="lm")
+    width = 680 if watermark else 1030
+    # Fit a short title on one line. Longer titles get two or three lines.
+    for size in range(96, 51, -4):
+        heading = ImageFont.truetype(bold, size)
+        headings = wrap(title, heading, width, 3)
+        if len(headings) == 1 or (size <= 72 and len(headings) == 2):
+            break
+    body = ImageFont.truetype(regular, 34)
+    paragraphs = wrap(description, body, width, 3)
+    step = round(size * 1.13)
+    height = len(headings) * step + (32 + 48 * len(paragraphs) if paragraphs else 0)
+    top = 350 - height // 2
+    for line in headings:
+        pen.text((left - 4, top + size), line, font=heading, fill=fg, anchor="ls")
+        top += step
+    for line in paragraphs:
+        pen.text((left, top + 58), line, font=body, fill=mix(fg, .84), anchor="ls")
+        top += 48
+    pen.rectangle((left, 553, left + 85, 559), fill=accent)
+    return canvas
 
 
 if __name__ == "__main__":
     (_, renderer, font, out, book, title, description, bg, fg, accent, logo) = sys.argv
-    canvas = ET.Element("svg", xmlns="http://www.w3.org/2000/svg", width="1200", height="630")
-    ET.SubElement(canvas, "rect", width="1200", height="630", fill=bg)
-    ET.SubElement(canvas, "rect", width="16", height="630", fill=accent)
-    if logo != "-":
-        ET.SubElement(canvas, "image", x="70", y="52", width="84", height="84",
-                      href=logo_data(logo))
-    text(176 if logo != "-" else 76, 107, 36, accent, "".join(lines(book, 29, 1)))
-    for i, line in enumerate(lines(title, 20, 3)):
-        text(76, 230 + i * 78, 65, fg, line)
-    for i, line in enumerate(lines(description, 45, 2)):
-        text(76, 493 + i * 44, 30, fg, line)
-    Path(out).write_bytes(render(ET.tostring(canvas)))
+    compose(book, title, description, bg, fg, accent, logo).save(out, format="PNG")

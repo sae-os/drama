@@ -97,7 +97,9 @@ The optional `logo = "logo.svg"` names a PNG or simple SVG relative to
 the configured theme directory. Use self-contained artwork. External
 references, scripts and embedded stylesheets are unsupported.
 
-The helper uses Python, resvg and DejaVu Sans from the pinned Nix packages.
+The helper uses Python with Pillow, resvg and DejaVu Sans from the pinned Nix packages.
+The title and description share a vertically centered area. A transparent
+logo also appears as a tinted watermark. Opaque logos stay in the header.
 It wraps and shortens text to fit. Check the output for missing glyphs
 when using scripts outside the font's coverage. A supplied image can
 use any typeface. A failed render leaves the previous site in place.

@@ -36,9 +36,9 @@
         };
       };
       cards = pkgs: pkgs.writeShellScriptBin "drama-card" ''
-        exec ${pkgs.python3}/bin/python3 -I ${./theme/card.py} \
+        exec ${pkgs.python3.withPackages (p: [ p.pillow ])}/bin/python3 -I ${./theme/card.py} \
           ${pkgs.resvg}/bin/resvg \
-          ${pkgs.dejavu_fonts.minimal}/share/fonts/truetype/DejaVuSans.ttf "$@"
+          ${pkgs.dejavu_fonts}/share/fonts/truetype/DejaVuSans.ttf "$@"
       '';
       tools = pkgs: with pkgs; [
         (cards pkgs) gnat gprbuild gnatprove z3
@@ -104,6 +104,12 @@
         let packages = self.packages.${pkgs.stdenv.hostPlatform.system};
         in {
           inherit (packages) manual;
+          card-layout = pkgs.runCommand "drama-card-layout" {
+            nativeBuildInputs = [ packages.cards (pkgs.python3.withPackages (p: [ p.pillow ])) ];
+          } ''
+            python3 ${./tests/cards.py}
+            touch "$out"
+          '';
           packaged = pkgs.runCommand "drama-packaged" {
             nativeBuildInputs = [ pkgs.python3 ];
           } ''
