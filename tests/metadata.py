@@ -74,3 +74,17 @@ with tempfile.TemporaryDirectory() as tmp:
     assert site["@id"] == article["isPartOf"]["@id"]
     assert [i["name"] for i in crumbs["itemListElement"]] == ["Demo", "Guide"]
     assert 'application/ld+json' not in (output / "index.html").read_text()
+    import xml.etree.ElementTree as ET
+
+    discovery = '[discovery]\nsitemap="on"\nrobots-txt="on"\n'
+    config.write_text(options + discovery)
+    run("build")
+    sitemap = output / "sitemap.xml"
+    assert [e.text for e in ET.parse(sitemap).iterfind(".//{*}loc")] == [
+        "https://example.org/docs/guide.html"]
+    assert "Sitemap: https://example.org/docs/sitemap.xml" in (output / "robots.txt").read_text()
+    chapter.write_text("# Home\n")
+    guide.write_text("---\nrobots: NoIndex,follow\n---\n# Guide\n")
+    run("build")
+    assert [e.text for e in ET.parse(sitemap).iterfind(".//{*}loc")] == [
+        "https://example.org/docs/"]

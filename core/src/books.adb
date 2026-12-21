@@ -1,3 +1,4 @@
+with Discovery;
 with Metadata;
 with Ada.Containers.Vectors;
 with Web_Links;
@@ -636,6 +637,7 @@ package body Books is
             end;
          end if;
          Reader.Write (Staging, Contents, Book);
+         Discovery.Write (Temporary, Contents);
          Publication.Theme_Files (To_String (Config.Theme_Dir), To_String (Config.Source), Staging);
          Publication.Publish (To_String (Config.Source), Staging, Root);
       exception
