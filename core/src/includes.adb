@@ -1,4 +1,5 @@
 with Ada.Characters.Handling;
+with Web_Links;
 with Source_Line;
 with Ada.Strings.Fixed; use Ada.Strings.Fixed;
 with Ada.Text_IO; use Ada.Text_IO;
@@ -57,8 +58,40 @@ package body Includes is
                              Ada.Characters.Handling.To_Lower
                                (Settings.Trim (Line (Line'First .. Colon - 1)));
                            Val : constant String := Unquote (Line (Colon + 1 .. Line'Last));
+                           procedure Set (Target : in out Unbounded_String) is
+                           begin
+                              if Target /= "" or else Val = "" then
+                                 Fail ("duplicate or empty " & Key);
+                              end if;
+                              Target := To_Unbounded_String (Val);
+                           end Set;
                         begin
-                           if Key = "status" and then Val /= "" then
+                           if Key = "description" then
+                              Set (Result.Description);
+                           elsif Key = "author" then
+                              Set (Result.Author);
+                           elsif Key = "social-title" then
+                              Set (Result.Social_Title);
+                           elsif Key = "robots" then
+                              Set (Result.Robots);
+                           elsif Key = "image-alt" then
+                              Set (Result.Image_Alt);
+                           elsif Key = "image" then
+                              if not Web_Links.Valid_Path (Val) then
+                                 Fail ("invalid image path");
+                              end if;
+                              Set (Result.Image);
+                           elsif Key = "type" then
+                              if Val not in "website" | "article" then
+                                 Fail ("expected website or article");
+                              end if;
+                              Set (Result.Page_Type);
+                           elsif Key = "published" then
+                              if not Settings.Valid_Date (Val) then
+                                 Fail ("invalid publication date");
+                              end if;
+                              Set (Result.Published);
+                           elsif Key = "status" and then Val /= "" then
                               declare
                                  Lower : constant String := Ada.Characters.Handling.To_Lower (Val);
                               begin
