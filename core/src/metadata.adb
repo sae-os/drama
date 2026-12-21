@@ -1,3 +1,4 @@
+with Cards;
 with Structured_Data;
 with Ada.Directories;
 with Ada.Characters.Handling;
@@ -110,6 +111,7 @@ package body Metadata is
          end if;
       end Check;
    begin
+      Cards.Check (Config);
       Check (Config.Head (Image));
       for Node of Contents loop
          if Node.Form = Chapters.Chapter then
@@ -128,11 +130,16 @@ package body Metadata is
       URL : constant String := Canonical (Config, To_String (Current.Page), Number = 1);
       Byline : constant String := Prefer (Page.Author, Config.Head (Author));
       Heading : constant String := Prefer (Page.Social_Title, Current.Label);
-      Picture : constant String := Prefer (Page.Image, Config.Head (Image));
+      Auto : constant Boolean := Get (Generate) = "on" and Page.Image = "";
+      Filename : constant String := To_String (Current.Page);
+      Picture : constant String :=
+        (if Auto then "_drama/social/" & Filename (1 .. Filename'Last - 5) & ".png"
+         else Prefer (Page.Image, Config.Head (Image)));
       Picture_URL : constant String :=
         (if Picture = "" then "" else Get (Base_URL) & Web_Links.Encode (Picture));
       Alt : constant String :=
-        (if Page.Image /= "" then To_String (Page.Image_Alt)
+        (if Auto then Prefer (Page.Image_Alt, To_Unbounded_String (Heading))
+         elsif Page.Image /= "" then To_String (Page.Image_Alt)
          else Prefer (Page.Image_Alt, Config.Head (Image_Alt)));
       Desc : Unbounded_String := Page.Description;
       procedure Escaped (Value : String) is
@@ -170,6 +177,9 @@ package body Metadata is
       end if;
       if not Public_Page (Config, Page) then
          return;
+      end if;
+      if Auto then
+         Cards.Draw (Config, Picture, Heading, Prefer (Desc, Config.Head (Description)));
       end if;
       if Get (Open_Graph) = "on" then
          Tag ("og:site_name", To_String (Config.Title), "property");

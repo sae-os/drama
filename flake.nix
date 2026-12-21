@@ -35,8 +35,13 @@
           sha256 = "0747zl4596cycja48nr92fdxq2jfy4gxi1k726n8ghpypqa5i3kx";
         };
       };
+      cards = pkgs: pkgs.writeShellScriptBin "drama-card" ''
+        exec ${pkgs.python3}/bin/python3 -I ${./theme/card.py} \
+          ${pkgs.resvg}/bin/resvg \
+          ${pkgs.dejavu_fonts.minimal}/share/fonts/truetype/DejaVuSans.ttf "$@"
+      '';
       tools = pkgs: with pkgs; [
-        gnat gprbuild gnatprove z3
+        (cards pkgs) gnat gprbuild gnatprove z3
         gleam beamPackages.erlang rebar3
         gnumake git reuse mdbook python3 nodejs
       ];
@@ -63,6 +68,7 @@
           '';
         in {
           inherit core;
+          cards = cards pkgs;
           default = core;
 
           preview = pkgs.runCommand "drama-preview-0.1.0" {

@@ -88,3 +88,64 @@ with tempfile.TemporaryDirectory() as tmp:
     run("build")
     assert [e.text for e in ET.parse(sitemap).iterfind(".//{*}loc")] == [
         "https://example.org/docs/"]
+    import os
+    import shutil
+    import struct
+
+    cards = '[social.images]\ngenerate="on"\nlogo="logo.svg"\n'
+    config.write_text(options + 'json-ld="on"\n[theme]\ndirectory="skin"\n' + social + cards)
+    (root / "skin").mkdir()
+    run("check", False)
+    logo = root / "skin/logo.svg"
+    logo.write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
+                    '<circle cx="5" cy="5" r="4"/></svg>')
+    run("check")
+    previous = (output / "index.html").read_bytes()
+    helper = shutil.which("drama-card")
+    missing = subprocess.run([cli, "build"], env=dict(os.environ, PATH=""),
+                             cwd=root, capture_output=True)
+    assert missing.returncode and b"drama-card" in missing.stderr
+    assert (output / "index.html").read_bytes() == previous
+    if helper:
+        chapter.write_text('---\nsocial-title: ' + 'λ & <test> ' * 10 + '\n---\n# Intro\n\nA guide.\n')
+        run("build")
+        cards_dir = output / "_drama/social"
+        image = cards_dir / "introduction.png"
+        png = image.read_bytes()
+        assert png.startswith(b"\x89PNG") and struct.unpack(">II", png[16:24]) == (1200, 630)
+        assert list(cards_dir.iterdir()) == [image]
+        for name in ("index.html", "introduction.html"):
+            assert (output / name).read_text().count(
+                "https://example.org/docs/_drama/social/introduction.png") == 3
+        run("build")
+        assert image.read_bytes() == png
+        logo.write_text('<svg xmlns="http://www.w3.org/2000/svg"><image href="file:///x"/></svg>')
+        run("build", False)
+        assert image.read_bytes() == png
+        chapter.write_text('---\nimage: card file.png\n---\n# Intro\n')
+        run("build")
+        assert not image.exists()
+
+    # Custom themes opt in explicitly. No changes to legacy page templates.
+    template = root / "skin/page.html"
+    slots = ("<html{{language}}><head><title>{{title}}</title>{{assets}}</head>"
+             "<body>{{header}}{{navigation}}{{article}}</body></html>")
+    template.write_text(slots)
+    config.write_text('[theme]\ndirectory="skin"\n')
+    run("build")
+    assert "canonical" not in (output / "index.html").read_text()
+    config.write_text(options + social + discovery + '[theme]\ndirectory="skin"\n'
+                      '[errors]\nnot-found="missing.md"\n')
+    (root / "src/missing.md").write_text("# Missing\n")
+    run("check", False)
+    template.write_text(slots.replace("{{assets}}", "{{head-metadata}}{{assets}}"))
+    chapter.write_text("# Home\n")
+    (root / "src/sub").mkdir()
+    (root / "src/sub/guide.md").write_text("# Details\n")
+    (root / "src/SUMMARY.md").write_text("- [Home](introduction.md)\n- [Guide](sub/guide.md)\n")
+    run("build")
+    missing_html = (output / "404.html").read_text()
+    assert 'content="noindex"' in missing_html
+    assert "og:title" not in missing_html and "canonical" not in missing_html
+    assert "404.html" not in sitemap.read_text()
+    assert "https://example.org/docs/sub/guide.html" in sitemap.read_text()

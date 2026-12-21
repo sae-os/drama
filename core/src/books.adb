@@ -602,6 +602,7 @@ package body Books is
       Ada.Directories.Create_Directory (Staging);
       Temporary.Output := To_Unbounded_String (Staging);
       begin
+         Reader.Write (Staging, Contents, Book);
          for Current of Contents loop
             Index := Index + 1;
             Advance (Contents, Index, Position);
@@ -636,7 +637,6 @@ package body Books is
                             Layout, "404.html", NF_Doc, Root_Relative => True);
             end;
          end if;
-         Reader.Write (Staging, Contents, Book);
          Discovery.Write (Temporary, Contents);
          Publication.Theme_Files (To_String (Config.Theme_Dir), To_String (Config.Source), Staging);
          Publication.Publish (To_String (Config.Source), Staging, Root);
