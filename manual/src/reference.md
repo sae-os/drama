@@ -25,3 +25,5 @@ build-dir = "book"
 Use disjoint relative paths. Keep generated output separate from personal
 files. DRAMA tracks paths in `.drama-files`. Adding or removing paths can
 block cleanup. Changes made directly to generated pages will be lost.
+
+See [Publishing metadata](publishing.md) for tab titles, link previews and sitemap settings.

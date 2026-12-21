@@ -9,6 +9,7 @@
 # Writing
 - [Chapters and includes](writing.md)
 - [Technical guides](technical.md)
+- [Publishing metadata](publishing.md)
 - [Testing examples](testing.md)
 # Reference
 - [Commands and configuration](reference.md)
