@@ -29,3 +29,16 @@ with tempfile.TemporaryDirectory() as tmp:
         run("check", False)
     chapter.write_text("---\ntype: article\n---\n# One\n")
     run("check")
+    config.write_text(base + 'title-template="{missing}"')
+    run("check", False)
+    options = base + 'title-template="{page} | {book}"\nlanguage="en"\n'
+    config.write_text(options)
+    chapter.write_text('# First\n\nWhy?\n\nLearn &\nexplore.\n')
+    run("build")
+    output = root / "book"
+    for name in ("index.html", "introduction.html"):
+        html = (output / name).read_text()
+        assert '<title>Introduction | Demo</title>' in html
+        assert '<html lang="en">' in html
+        assert '<link rel="canonical" href="https://example.org/docs/">' in html
+        assert 'name="description" content="Why? Learn &amp; explore."' in html

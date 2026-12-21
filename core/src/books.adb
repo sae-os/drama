@@ -1,3 +1,4 @@
+with Metadata;
 with Ada.Containers.Vectors;
 with Web_Links;
 with Templates;
@@ -17,6 +18,7 @@ with Ada.Text_IO;
 with GNAT.OS_Lib;
 
 package body Books is
+   use type Templates.Slot;
    LF : constant Character := ASCII.LF;
 
    procedure Seed (Path, Content : String) is
@@ -388,7 +390,7 @@ package body Books is
          & To_String (Config.Source & "/" & Current.Source));
       function Pinned_Path return String is ("blob/" & Revision & Source);
 
-      procedure Metadata is
+      procedure Source_Info is
          Date : constant String :=
            To_String (if Page_Meta.Updated /= "" then Page_Meta.Updated else Config.Updated);
       begin
@@ -408,7 +410,7 @@ package body Books is
             Put (Output, """ title=""" & Revision & """>" & Revision (1 .. 12) & "</a>");
          end if;
          Put (Output, "</p>");
-      end Metadata;
+      end Source_Info;
 
       procedure Tools is
          procedure Action (Label, Path : String) is
@@ -525,14 +527,25 @@ package body Books is
       for Part of Layout loop
          case Part.Kind is
             when Templates.Literal => Put (Output, To_String (Part.Text));
+            when Templates.Language =>
+               if Config.Head (Settings.Language) /= "" then
+                  Put (Output, " lang=""" & To_String (Config.Head (Settings.Language)) & """");
+               end if;
+            when Templates.Head_Metadata =>
+               Metadata.Write (Output, Config, Current, Page_Meta, Chapter_Number, Document,
+                               Position, (for some F of Layout => F.Kind = Templates.Breadcrumbs));
             when Templates.Title =>
-               if Root_Relative then
+               if Config.Head (Settings.Title_Template) /= "" then
+                  Text (Metadata.Title (Config, To_String (Current.Label)));
+               elsif Root_Relative then
                   Put (Output, "404 &mdash; ");
                elsif Config.Layout = "wiki" and then Current.Label /= Config.Title then
                   Text (To_String (Current.Label));
                   Put (Output, " &mdash; ");
                end if;
-               Text (To_String (Config.Title));
+               if Config.Head (Settings.Title_Template) = "" then
+                  Text (To_String (Config.Title));
+               end if;
             when Templates.Assets => Assets;
             when Templates.Header => Header;
             when Templates.Navigation => Navigation;
@@ -540,7 +553,7 @@ package body Books is
             when Templates.Breadcrumbs => Breadcrumbs;
             when Templates.Outline => Outline;
             when Templates.Appearance => Appearance;
-            when Templates.Metadata => Metadata;
+            when Templates.Metadata => Source_Info;
             when Templates.Tools => Tools;
             when Templates.Footer =>
                Put (Output, "<footer>");
@@ -554,8 +567,19 @@ package body Books is
    function Layout_For (Config : Settings.Config) return Templates.Lists.Vector is
    begin
       Publication.Theme_Files (To_String (Config.Theme_Dir), To_String (Config.Source));
-      return Templates.Load (To_String (Config.Theme_Dir), Config.Layout = "wiki",
-                             Config.Footer /= "", Config.Source_Metadata);
+      declare
+         Layout : constant Templates.Lists.Vector :=
+           Templates.Load (To_String (Config.Theme_Dir), Config.Layout = "wiki",
+                           Config.Footer /= "", Config.Source_Metadata);
+         Sample : constant String := Metadata.Title (Config, "Example");
+      begin
+         if (for some V of Config.Head => V /= "") and then
+           (for all F of Layout => F.Kind /= Templates.Head_Metadata)
+         then
+            raise Ada.Text_IO.Data_Error with "add {{head-metadata}} to the theme head";
+         end if;
+         return Layout;
+      end;
    end Layout_For;
 
    procedure Build (Output_Override : String := "") is
