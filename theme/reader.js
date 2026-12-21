@@ -2,6 +2,7 @@
   const search = document.querySelector('#search input');
   const results = document.querySelector('#results');
   const root = document.querySelector('header > .home').href;
+  const batchSize = Number(search.dataset.maxResults) || 10;
   const pages = dramaSearch.prepare(window.dramaIndex);
   search.parentElement.hidden = !pages;
   const status = document.createElement('span');
@@ -28,15 +29,26 @@
   function show() {
     results.replaceChildren();
     if (!pages || !search.value.trim()) return;
-    const hits = dramaSearch.rank(pages, search.value);
+    const hits = dramaSearch.rank(pages, search.value, search.dataset.fuzzy !== 'false');
     results.append(status);
+    if (hits[0]?.fuzzy && search.dataset.suggestions !== 'false') {
+      const suggestion = document.createElement('button');
+      suggestion.type = 'button';
+      suggestion.textContent = 'Did you mean ' + hits[0].query + '?';
+      suggestion.addEventListener('click', () => {
+        search.value = hits[0].query;
+        search.focus();
+        show();
+      });
+      results.append(suggestion);
+    }
     let shown = 0;
     const more = document.createElement('button');
     more.textContent = 'Show more';
     function batch() {
       more.remove();
       const previous = shown;
-      for (const {page, section, url, query} of hits.slice(shown, shown + 10)) {
+      for (const {page, section, url, query} of hits.slice(shown, shown + batchSize)) {
         const link = document.createElement('a');
         link.href = new URL('./' + url, root);
         const title = document.createElement('strong');

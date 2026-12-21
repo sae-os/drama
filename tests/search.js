@@ -25,3 +25,18 @@ assert.equal(engine.excerpt(text, 'missing')[0], text);
 const snippet = engine.excerpt('🌍'.repeat(140) + 'abc' + '🎉'.repeat(140), 'abc');
 assert.equal(snippet[1], 'abc');
 assert.equal(JSON.stringify(snippet).includes('\\ud'), false);
+
+const docs = engine.prepare([
+  ['GOOSE', 'goose.html', 'make defconfig'],
+  ['Getting started', 'guide.html', 'Kernel'],
+  ['Reference', 'ref.html', 'GOSOE Troubleshooting', [1, ['help', 6, 21]]],
+]);
+const find = q => engine.rank(docs, q);
+assert.deepEqual(Array.from(find('GOSOE'), hit => hit.url), ['ref.html', 'goose.html']);
+assert.equal(find('geting started')[0].query, 'getting started');
+assert.equal(find('make defconfg')[0].query, 'make defconfig');
+assert.equal(find('kernal')[0].query, 'kernel');
+assert.equal(find('trubleshoting')[0].url, 'ref.html#help');
+assert.equal(engine.rank(docs, 'kernal', false).length, 0);
+for (const q of ['--kernal', 'gse', 'goose()', 'geting kernel', 'zzzzzz'])
+  assert.equal(find(q).length, 0);

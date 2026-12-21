@@ -10,6 +10,8 @@ package Settings is
       Head : Options;
       Theme_Dir : Unbounded_String;
       Layout : Unbounded_String := To_Unbounded_String ("book");
+      Fuzzy, Suggestions : Boolean := True;
+      Max_Results : Positive range 1 .. 100 := 10;
       Section_Numbering : Boolean := False;
       Palette : Unbounded_String := To_Unbounded_String ("system");
       Can_Customize_Accent_Color : Boolean := False;

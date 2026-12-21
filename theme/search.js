@@ -35,11 +35,80 @@ const dramaSearch = (() => {
     return pages;
   }
 
-  function rank(pages, input) {
+  // Bounded optimal string alignment. An adjacent swap costs one edit.
+  function distance(a, b, limit) {
+    if (a === b) return 0;
+    if (!limit || Math.abs(a.length - b.length) > limit) return Infinity;
+    let row = Array.from({length: b.length + 1}, (_, i) => i);
+    let older;
+    for (let i = 1; i <= a.length; i++) {
+      const next = [i];
+      let best = i;
+      for (let j = 1; j <= b.length; j++) {
+        let cost = Math.min(row[j] + 1, next[j - 1] + 1,
+          row[j - 1] + Number(a[i - 1] !== b[j - 1]));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1])
+          cost = Math.min(cost, older[j - 2] + 1);
+        next.push(cost);
+        best = Math.min(best, cost);
+      }
+      if (best > limit) return Infinity;
+      older = row;
+      row = next;
+    }
+    return row[b.length] <= limit ? row[b.length] : Infinity;
+  }
+
+  // Tokenize each field once, and release its cache with the index.
+  const tokens = new WeakMap();
+  function fuzzyMatcher(query) {
+    if (query.length > 80 || !/^[\p{L}\p{M}\p{N}]+(?: [\p{L}\p{M}\p{N}]+)*$/u.test(query))
+      return null;
+    const terms = query.split(' ').map(word => {
+      const limit = word.length >= 8 ? 2 : word.length >= 5 ? 1 : 0;
+      const cache = new Map();
+      return candidate => {
+        if (candidate === word) return 0;
+        if (!limit || Math.abs(candidate.length - word.length) > limit) return Infinity;
+        if (!cache.has(candidate)) cache.set(candidate, distance(word, candidate, limit));
+        return cache.get(candidate);
+      };
+    });
+    if (!query.split(' ').some(word => word.length >= 5)) return null;
+
+    return (owner, field) => {
+      const text = owner[field];
+      if (!text) return null;
+      let index = tokens.get(owner);
+      if (!index) tokens.set(owner, index = {});
+      const words = index[field] ??= text.match(/[\p{L}\p{M}\p{N}]+|[^\p{L}\p{M}\p{N} ]+/gu) || [];
+      let best = null;
+      for (let i = 0; i <= words.length - terms.length; i++) {
+        let cost = 0;
+        for (let j = 0; j < terms.length && cost <= 2; j++)
+          cost += terms[j](words[i + j]);
+        if (cost > 0 && cost <= 2 && (!best || cost < best.cost)) {
+          const spelling = words.slice(i, i + terms.length).join(' ');
+          if (text.includes(spelling)) best = {cost, spelling};
+          if (best?.cost === 1) break;
+        }
+      }
+      return best;
+    };
+  }
+
+  function rank(pages, input, fuzzy = true) {
     const query = fold(input.trim());
     if (!query) return [];
     // Stable buckets preserve summary order and then heading order.
-    const buckets = Array.from({length: 7}, () => []);
+    const buckets = Array.from({length: 11}, () => []);
+    const match = fuzzy && fuzzyMatcher(query);
+    function suggest(hit, candidate, body = false) {
+      if (!candidate) return;
+      buckets[(body ? 8 : 6) + candidate.cost].push({
+        ...hit, query: candidate.spelling, fuzzy: true
+      });
+    }
     function score(label, offset) {
       if (label === query) return offset;
       if (label.startsWith(query)) return offset + 2;
@@ -49,18 +118,26 @@ const dramaSearch = (() => {
       const titleScore = score(page.label, 0);
       const opening = page.sections[1];
       const same = opening && opening.label === page.label;
+      const first = same && !page.sections[0].body ? opening : page.sections[0];
       if (titleScore < 7) {
-        const section = same && !page.sections[0].body ? opening : page.sections[0];
-        buckets[titleScore].push({page, section, url: page.url, query});
+        buckets[titleScore].push({page, section: first, url: page.url, query});
       }
+      let titleCandidate = titleScore === 7 && match && match(page, 'label');
       for (const section of page.sections) {
         if (titleScore < 7 && (!section.id || (same && section === opening))) continue;
         let priority = score(section.label, 1);
         if (priority === 7 && section.content.includes(query)) priority = 6;
-        if (priority === 7) continue;
+        if (priority === 7 && !match) continue;
         const url = page.url + (section.id ? '#' + encodeURIComponent(section.id) : '');
-        buckets[priority].push({page, section, url, query});
+        if (priority < 7) {
+          if (section === first || (same && section === opening)) titleCandidate = null;
+          buckets[priority].push({page, section, url, query});
+        } else if (!titleCandidate || (section !== first && !(same && section === opening))) {
+          const heading = match(section, 'label');
+          suggest({page, section, url}, heading || match(section, 'content'), !heading);
+        }
       }
+      suggest({page, section: first, url: page.url}, titleCandidate);
     }
     return buckets.flat();
   }
