@@ -74,6 +74,7 @@ package body Settings is
            when Base_URL => "base-url",
            when Description => "description",
            when Author => "author",
+           when Author_Type => "author-type",
            when Language => "language",
            when Title_Template => "title-template",
            when Theme_Color => "theme-color",
@@ -176,6 +177,8 @@ package body Settings is
                           and then V not in "on" | "off"
                         then
                            Fail (Key & " must be on or off");
+                        elsif F = Author_Type and then V not in "Person" | "Organization" then
+                           Fail ("expected Person or Organization");
                         elsif F = X_Card and then V not in "off" | "summary" | "summary_large_image" then
                            Fail ("invalid x-card");
                         elsif F = Base_URL then

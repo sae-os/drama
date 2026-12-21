@@ -1,7 +1,7 @@
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 
 package Settings is
-   type Field is (Base_URL, Description, Author, Language, Title_Template,
+   type Field is (Base_URL, Description, Author, Author_Type, Language, Title_Template,
                    Theme_Color, Robots, Json_LD, Open_Graph, X_Card, Image,
                    Image_Alt, Locale, Sitemap, Robots_Txt, Generate,
                    Background, Foreground, Accent, Logo);

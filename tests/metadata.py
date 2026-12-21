@@ -56,3 +56,21 @@ with tempfile.TemporaryDirectory() as tmp:
     run("build")
     html = (output / "index.html").read_text()
     assert "noindex" in html and "og:title" not in html
+    import json
+    import re
+
+    config.write_text(options + 'json-ld="on"\nauthor="Team"\nauthor-type="Organization"\n[reader]\nlayout="wiki"\n' + social)
+    (root / "src/SUMMARY.md").write_text("- [Home](introduction.md)\n- [Guide](guide.md)\n")
+    guide = root / "src/guide.md"
+    guide.write_text('---\ntype: article\npublished: 2026-01-01\n'
+                     'description: λ </script> "example"\\test\n---\n# Guide\n')
+    run("build")
+    html = (output / "guide.html").read_text()
+    data, = re.findall('<script type="application/ld\\+json">(.*?)</script>', html)
+    site, article, crumbs = json.loads(data)["@graph"]
+    assert article["description"] == 'λ </script> "example"\\test'
+    assert article["author"]["@type"] == "Organization"
+    assert article["@type"] == "TechArticle" and "dateModified" not in article
+    assert site["@id"] == article["isPartOf"]["@id"]
+    assert [i["name"] for i in crumbs["itemListElement"]] == ["Demo", "Guide"]
+    assert 'application/ld+json' not in (output / "index.html").read_text()

@@ -1,3 +1,4 @@
+with Structured_Data;
 with Ada.Directories;
 with Ada.Characters.Handling;
 with Ada.Strings.Fixed; use Ada.Strings.Fixed;
@@ -194,6 +195,11 @@ package body Metadata is
             Tag ("twitter:image", Picture_URL);
             Tag ("twitter:image:alt", Alt);
          end if;
+      end if;
+      if Get (Json_LD) = "on" then
+         Structured_Data.Write (Output, Config, Page, To_String (Current.Label), URL,
+                                Prefer (Desc, Config.Head (Description)), Byline,
+                                Picture_URL, Position, Show_Trail);
       end if;
    end Write;
 end Metadata;
