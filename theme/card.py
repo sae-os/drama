@@ -64,7 +64,7 @@ def wrap(value, face, width, limit):
     return rows
 
 
-def compose(book, title, description, bg, fg, accent, logo):
+def compose(book, title, description, bg, fg, accent, logo, mode="original", opacity=15):
     regular = Path(font)
     bold = regular.with_name("DejaVuSans-Bold.ttf")
     canvas = Image.new("RGB", (1200, 630), bg)
@@ -81,13 +81,14 @@ def compose(book, title, description, bg, fg, accent, logo):
             pen.rectangle((x, y, x + 2, y + 2), fill=mix(accent, (x - 610) / 2000))
     pen.rectangle((0, 0, 12, 629), fill=accent)
     left = 76
-    watermark = mark is not None and mark.getchannel("A").getextrema()[0] == 0
+    watermark = (mode != "off" and opacity > 0 and mark is not None
+                 and mark.getchannel("A").getextrema()[0] == 0)
     if mark:
         if watermark:
-            ghost = ImageOps.contain(mark.getchannel("A"), (400, 400))
-            # Only tint a transparent silhouette. Opaque logos stay in the header.
-            tint = Image.new("RGB", ghost.size, mix(accent, .32))
-            canvas.paste(tint, (980 - ghost.width // 2, 315 - ghost.height // 2), ghost)
+            ghost = ImageOps.contain(mark, (400, 400))
+            mask = ghost.getchannel("A").point(lambda alpha: alpha * opacity / 100)
+            pixels = Image.new("RGB", ghost.size, accent) if mode == "accent" else ghost.convert("RGB")
+            canvas.paste(pixels, (980 - ghost.width // 2, 315 - ghost.height // 2), mask)
         badge = ImageOps.contain(mark, (90, 90), Image.Resampling.LANCZOS)
         canvas.paste(badge, (left + 35 - badge.width // 2, 100 - badge.height // 2), badge)
 
@@ -118,5 +119,6 @@ def compose(book, title, description, bg, fg, accent, logo):
 
 
 if __name__ == "__main__":
-    (_, renderer, font, out, book, title, description, bg, fg, accent, logo) = sys.argv
-    compose(book, title, description, bg, fg, accent, logo).save(out, format="PNG")
+    (_, renderer, font, out, book, title, description, bg, fg, accent, logo, *options) = sys.argv
+    mode, opacity = options or ("original", "15")
+    compose(book, title, description, bg, fg, accent, logo, mode, int(opacity)).save(out, format="PNG")

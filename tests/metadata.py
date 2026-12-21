@@ -23,6 +23,10 @@ with tempfile.TemporaryDirectory() as tmp:
         run("check", False)
     config.write_text('[social]\nopen-graph="on"')
     run("check", False)
+    for setting in ('watermark="other"', 'watermark-opacity=101', 'watermark-opacity=-1',
+                    'watermark-opacity=1.5', 'watermark-opacity=0\nwatermark-opacity="10"'):
+        config.write_text(base + '[social.images]\n' + setting)
+        run("check", False)
     config.write_text(base)
     for invalid in ("image: ../secret", "published: 2026-02-30", "type: bogus"):
         chapter.write_text(f"---\n{invalid}\n---\n# One\n")
@@ -119,6 +123,12 @@ with tempfile.TemporaryDirectory() as tmp:
                 "https://example.org/docs/_drama/social/introduction.png") == 3
         run("build")
         assert image.read_bytes() == png
+        original = config.read_text()
+        config.write_text(original + 'watermark="off"\nwatermark-opacity=100 # percent\n')
+        run("build")
+        assert image.read_bytes() != png
+        config.write_text(original)
+        run("build")
         logo.write_text('<svg xmlns="http://www.w3.org/2000/svg"><image href="file:///x"/></svg>')
         run("build", False)
         assert image.read_bytes() == png

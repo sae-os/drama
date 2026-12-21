@@ -4,7 +4,7 @@ package Settings is
    type Field is (Base_URL, Description, Author, Author_Type, Language, Title_Template,
                    Theme_Color, Robots, Json_LD, Open_Graph, X_Card, Image,
                    Image_Alt, Locale, Sitemap, Robots_Txt, Generate,
-                   Background, Foreground, Accent, Logo);
+                   Background, Foreground, Accent, Logo, Watermark, Watermark_Opacity);
    type Options is array (Field) of Unbounded_String;
    type Config is record
       Head : Options;

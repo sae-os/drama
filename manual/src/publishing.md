@@ -88,6 +88,8 @@ generate = "on"
 background = "#161616"
 foreground = "#eeeeee"
 accent = "#ff873d"
+watermark = "original"
+watermark-opacity = 15
 ~~~
 
 An explicit page image overrides generation. Otherwise a generated image
@@ -98,8 +100,12 @@ the configured theme directory. Use self-contained artwork. External
 references, scripts and embedded stylesheets are unsupported.
 
 The helper uses Python with Pillow, resvg and DejaVu Sans from the pinned Nix packages.
-The title and description share a vertically centered area. A transparent
-logo also appears as a tinted watermark. Opaque logos stay in the header.
+The title and description share a vertically centered area. Transparent
+logos also appear on the right in their original colors at 15% opacity.
+Use `watermark = "accent"` for a single-color silhouette or `"off"` for
+a wider text area. Set `watermark-opacity` to an integer from 0 to 100.
+Zero disables the watermark. The header logo always keeps its colors.
+Opaque logos stay in the header.
 It wraps and shortens text to fit. Check the output for missing glyphs
 when using scripts outside the font's coverage. A supplied image can
 use any typeface. A failed render leaves the previous site in place.

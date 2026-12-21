@@ -91,7 +91,9 @@ package body Settings is
            when Background => "background",
            when Foreground => "foreground",
            when Accent => "accent",
-           when Logo => "logo");
+           when Logo => "logo",
+           when Watermark => "watermark",
+           when Watermark_Opacity => "watermark-opacity");
       Seen_Option : array (Field) of Boolean := (others => False);
       function Group_Name (F : Field) return String is
         (case F is
@@ -167,7 +169,18 @@ package body Settings is
             if To_String (Section) in "metadata" | "social" | "social.images" | "discovery" then
                for F in Field loop
                   if Section = Group_Name (F) and then Key = Name (F) then
-                     Assign (Result.Head (F), Seen_Option (F));
+                     if F = Watermark_Opacity and then Value'Length > 0
+                       and then Value (1) in '0' .. '9'
+                     then
+                        if Seen_Option (F) then
+                           Fail ("duplicate " & Key);
+                        end if;
+                        Result.Head (F) := To_Unbounded_String
+                          (Trim (Value (1 .. Ada.Strings.Fixed.Index (Value & "#", "#") - 1)));
+                        Seen_Option (F) := True;
+                     else
+                        Assign (Result.Head (F), Seen_Option (F));
+                     end if;
                      declare
                         V : constant String := To_String (Result.Head (F));
                      begin
@@ -177,6 +190,13 @@ package body Settings is
                           and then V not in "on" | "off"
                         then
                            Fail (Key & " must be on or off");
+                        elsif F = Watermark and then V not in "original" | "accent" | "off" then
+                           Fail ("expected original, accent or off for watermark");
+                        elsif F = Watermark_Opacity and then
+                          (V'Length > 3 or else (for some C of V => C not in '0' .. '9')
+                           or else Natural'Value (V) > 100)
+                        then
+                           Fail ("watermark-opacity must be an integer from 0 to 100");
                         elsif F = Author_Type and then V not in "Person" | "Organization" then
                            Fail ("expected Person or Organization");
                         elsif F = X_Card and then V not in "off" | "summary" | "summary_large_image" then

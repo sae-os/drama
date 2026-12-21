@@ -22,7 +22,7 @@ package body Cards is
 
    procedure Draw (Config : Settings.Config; Path, Title, Description : String) is
       Target : constant String := To_String (Config.Output) & "/" & Path;
-      function Color (F : Settings.Field; Default : String) return String is
+      function Option (F : Settings.Field; Default : String) return String is
         (if Config.Head (F) = "" then Default else To_String (Config.Head (F)));
       Helper : GNAT.OS_Lib.String_Access;
       Success : Boolean;
@@ -39,9 +39,10 @@ package body Cards is
       declare
          Args : Argument_List :=
            (new String'(Target), new String'(To_String (Config.Title)), new String'(Title),
-            new String'(Description), new String'(Color (Background, "#161616")),
-            new String'(Color (Foreground, "#eeeeee")), new String'(Color (Accent, "#ff873d")),
-            new String'(Mark (Config)));
+            new String'(Description), new String'(Option (Background, "#161616")),
+            new String'(Option (Foreground, "#eeeeee")), new String'(Option (Accent, "#ff873d")),
+            new String'(Mark (Config)), new String'(Option (Watermark, "original")),
+            new String'(Option (Watermark_Opacity, "15")));
       begin
          Spawn (Helper.all, Args, Success);
          for Arg of Args loop
