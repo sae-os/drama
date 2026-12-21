@@ -9,15 +9,19 @@
   status.setAttribute('role', 'status');
   search.setAttribute('aria-controls', 'results');
 
-  function highlight(node, text, query, limit) {
-    const [before, match, after] = dramaSearch.excerpt(text, query, limit);
-    node.append(before);
-    if (match) {
-      const mark = document.createElement('mark');
-      mark.textContent = match;
-      node.append(mark);
-    }
-    node.append(after);
+  function highlight(node, text, hit, field, limit) {
+    const parts = hit.spans
+      ? dramaSearch.fragments(text, hit.spans.filter(span => span.field === field), limit)
+      : dramaSearch.excerpt(text, hit.query, limit);
+    parts.forEach((part, i) => {
+      if (!part) return;
+      if (i % 2 === 0) node.append(part);
+      else {
+        const mark = document.createElement('mark');
+        mark.textContent = part;
+        node.append(mark);
+      }
+    });
   }
 
   function clear() {
@@ -48,19 +52,20 @@
     function batch() {
       more.remove();
       const previous = shown;
-      for (const {page, section, url, query} of hits.slice(shown, shown + batchSize)) {
+      for (const hit of hits.slice(shown, shown + batchSize)) {
+        const {page, section, url} = hit;
         const link = document.createElement('a');
         link.href = new URL('./' + url, root);
         const title = document.createElement('strong');
-        highlight(title, page.title, query, page.title.length);
+        highlight(title, page.title, hit, 'title', page.title.length);
         link.append(title);
         if (url !== page.url) {
           link.append(' / ');
-          highlight(link, section.heading, query, section.heading.length);
+          highlight(link, section.heading, hit, 'heading', section.heading.length);
         }
         if (section.body) {
           const snippet = document.createElement('small');
-          highlight(snippet, section.body, query, 150);
+          highlight(snippet, section.body, hit, 'body', 150);
           link.append(snippet);
         }
         results.append(link);

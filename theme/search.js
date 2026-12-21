@@ -259,5 +259,50 @@ const dramaSearch = (() => {
             text.slice(last, end) + after];
   }
 
-  return {prepare, rank, excerpt};
+  // Return alternating plain and marked text, preserving the source spelling.
+  function fragments(text, spans, limit) {
+    if (!spans.length) return excerpt(text, '', limit);
+    const ranges = spans.map(({start, end}) => ({start, end}));
+    if (/[^\x00-\x7f]/.test(text)) {
+      if (!splitter) return excerpt(text, '', limit);
+      let offset = 0, i = 0;
+      for (const {segment, index} of splitter.segment(text)) {
+        const next = offset + fold(segment).length;
+        if (spans[i].start >= offset && spans[i].start < next) ranges[i].start = index;
+        if (ranges[i].end <= next) {
+          ranges[i].end = index + segment.length;
+          if (++i === ranges.length) break;
+        }
+        offset = next;
+      }
+    }
+    // Prefer the window containing the most matched terms.
+    let anchor = ranges[0], count = 0, width = 0;
+    for (const range of ranges) {
+      const visible = ranges.filter(r => r.start >= range.start && r.end <= range.start + limit);
+      if (visible.length > count) {
+        anchor = range;
+        count = visible.length;
+        width = visible[count - 1].end - anchor.start;
+      }
+    }
+    let start = Math.max(0, Math.min(text.length - limit, anchor.start - Math.floor((limit - width) / 2)));
+    let end = Math.min(text.length, start + limit);
+    if (splitter && text.length > limit) {
+      const parts = splitter.segment(text);
+      start = parts.containing(start).index;
+      if (end < text.length) end = parts.containing(end).index;
+    }
+    const parts = [start ? '...' : ''];
+    for (const range of ranges) {
+      if (range.start < start || range.end > end) continue;
+      parts[parts.length - 1] += text.slice(start, range.start);
+      parts.push(text.slice(range.start, range.end), '');
+      start = range.end;
+    }
+    parts[parts.length - 1] += text.slice(start, end) + (end < text.length ? '...' : '');
+    return parts;
+  }
+
+  return {prepare, rank, excerpt, fragments};
 })();
