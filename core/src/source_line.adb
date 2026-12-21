@@ -5,7 +5,8 @@ function Source_Line (File : Ada.Text_IO.File_Type) return String is
    Number : constant Positive_Count := Line (File);
    S : constant String := Get_Line (File);
    Remaining : Natural := 0;
-   Low, High : Natural;
+   Low : Natural := 16#80#;
+   High : Natural := 16#BF#;
    B : Natural;
 
    procedure Invalid with No_Return is
