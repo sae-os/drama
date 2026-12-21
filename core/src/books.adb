@@ -595,6 +595,7 @@ package body Books is
       Staging : constant String := Root & ".drama-tmp";
       Temporary : Settings.Config := Config;
    begin
+      Metadata.Check_Assets (Config, Contents);
       Settings.Validate (Staging);
       Ada.Directories.Create_Path (Ada.Directories.Containing_Directory (Root));
       Ada.Directories.Create_Directory (Staging);
@@ -649,6 +650,7 @@ package body Books is
       Layout : constant Templates.Lists.Vector := Layout_For (Config);
    begin
       Documents.Check (To_String (Config.Source), To_String (Config.Not_Found));
+      Metadata.Check_Assets (Config, Read (To_String (Config.Source)));
    end Check;
 
    procedure Clean is

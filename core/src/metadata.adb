@@ -1,3 +1,4 @@
+with Ada.Directories;
 with Ada.Characters.Handling;
 with Ada.Strings.Fixed; use Ada.Strings.Fixed;
 with Ada.Text_IO; use Ada.Text_IO;
@@ -89,6 +90,33 @@ package body Metadata is
       return Trim (To_String (Result));
    end Summary;
 
+   procedure Check_Assets (Config : Settings.Config; Contents : Chapters.Lists.Vector) is
+      use type Chapters.Kind;
+      use type Ada.Directories.File_Kind;
+      Root : constant String := To_String (Config.Source);
+      procedure Check (Path : Unbounded_String) is
+         File : constant String := Root & "/" & To_String (Path);
+      begin
+         if Path /= "" then
+            Validate (File);
+            if not Ada.Directories.Exists (File) or else
+              Ada.Directories.Kind (File) /= Ada.Directories.Ordinary_File or else
+              Ada.Characters.Handling.To_Lower (Ada.Directories.Extension (File))
+                not in "png" | "jpg" | "jpeg" | "webp" | "gif"
+            then
+               raise Data_Error with "missing or unsupported social image: " & File;
+            end if;
+         end if;
+      end Check;
+   begin
+      Check (Config.Head (Image));
+      for Node of Contents loop
+         if Node.Form = Chapters.Chapter then
+            Check (Includes.Read_Metadata (Root, To_String (Node.Source)).Image);
+         end if;
+      end loop;
+   end Check_Assets;
+
    procedure Write
      (Output : Ada.Text_IO.File_Type; Config : Settings.Config; Current : Chapters.Item;
       Page : Includes.Metadata; Number : Natural; Document : Spans.Lists.Vector;
@@ -98,6 +126,13 @@ package body Metadata is
       function Get (F : Settings.Field) return String is (To_String (Config.Head (F)));
       URL : constant String := Canonical (Config, To_String (Current.Page), Number = 1);
       Byline : constant String := Prefer (Page.Author, Config.Head (Author));
+      Heading : constant String := Prefer (Page.Social_Title, Current.Label);
+      Picture : constant String := Prefer (Page.Image, Config.Head (Image));
+      Picture_URL : constant String :=
+        (if Picture = "" then "" else Get (Base_URL) & Web_Links.Encode (Picture));
+      Alt : constant String :=
+        (if Page.Image /= "" then To_String (Page.Image_Alt)
+         else Prefer (Page.Image_Alt, Config.Head (Image_Alt)));
       Desc : Unbounded_String := Page.Description;
       procedure Escaped (Value : String) is
       begin
@@ -131,6 +166,34 @@ package body Metadata is
          Put (Output, "<link rel=""canonical"" href=""");
          Escaped (URL);
          Put_Line (Output, """>");
+      end if;
+      if not Public_Page (Config, Page) then
+         return;
+      end if;
+      if Get (Open_Graph) = "on" then
+         Tag ("og:site_name", To_String (Config.Title), "property");
+         Tag ("og:title", Heading, "property");
+         Tag ("og:description", Prefer (Desc, Config.Head (Description)), "property");
+         Tag ("og:url", URL, "property");
+         Tag ("og:locale", Get (Locale), "property");
+         Tag ("og:type", (if Page.Page_Type = "article" then "article" else "website"), "property");
+         if Page.Page_Type = "article" then
+            Tag ("article:published_time", To_String (Page.Published), "property");
+            Tag ("article:modified_time", To_String (Page.Updated), "property");
+         end if;
+         if Picture_URL /= "" then
+            Tag ("og:image", Picture_URL, "property");
+            Tag ("og:image:alt", Alt, "property");
+         end if;
+      end if;
+      if Get (X_Card) in "summary" | "summary_large_image" then
+         Tag ("twitter:card", (if Picture_URL = "" then "summary" else Get (X_Card)));
+         Tag ("twitter:title", Heading);
+         Tag ("twitter:description", Prefer (Desc, Config.Head (Description)));
+         if Picture_URL /= "" then
+            Tag ("twitter:image", Picture_URL);
+            Tag ("twitter:image:alt", Alt);
+         end if;
       end if;
    end Write;
 end Metadata;

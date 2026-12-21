@@ -42,3 +42,17 @@ with tempfile.TemporaryDirectory() as tmp:
         assert '<html lang="en">' in html
         assert '<link rel="canonical" href="https://example.org/docs/">' in html
         assert 'name="description" content="Why? Learn &amp; explore."' in html
+    social = '[social]\nopen-graph="on"\nx-card="summary_large_image"\n'
+    config.write_text(options + social + 'image="card file.png"')
+    run("check", False)
+    (root / "src/card file.png").write_bytes(b"fixture")
+    chapter.write_text('---\nsocial-title: A & B\ndescription: "My guide"\n---\n# First\n')
+    run("build")
+    html = (output / "index.html").read_text()
+    assert 'property="og:title" content="A &amp; B"' in html
+    assert 'name="twitter:card" content="summary_large_image"' in html
+    assert html.count('https://example.org/docs/card%20file.png') == 2
+    chapter.write_text("---\nstatus: draft\n---\n# Private\n")
+    run("build")
+    html = (output / "index.html").read_text()
+    assert "noindex" in html and "og:title" not in html
