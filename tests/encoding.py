@@ -10,7 +10,7 @@ with tempfile.TemporaryDirectory() as directory:
     chapter = root / "src/introduction.md"
     chapter.write_bytes("# 雪 🌍\r\n{{#include sample.txt}}\r\n".encode())
     sample = root / "src/sample.txt"
-    sample.write_text("café\n")
+    sample.write_text("café\n\u0800\ud7ff\U00010000\U0010ffff\n")
     config = root / "book.toml"
     with config.open("a") as file:
         file.write('\n[theme]\ndirectory="skin"\n')
@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory() as directory:
     for path in (chapter, sample, config, template, root / "src/SUMMARY.md"):
         original = path.read_bytes()
         for bad in (b"\xff", b"\xc0\x80", b"\xf0\x80\x80\x80", b"\xed\xa0\x80",
-                    b"\xe2\x82", b"\xf4\x90\x80\x80", b"\x80"):
+                    b"\xe0\x9f\xbf", b"\xe2\x82", b"\xf4\x90\x80\x80", b"\x80"):
             path.write_bytes(original + bad + b"\n")
             for cmd in ("check", "build"):
                 result = subprocess.run([cli, cmd], cwd=root, capture_output=True, timeout=10)

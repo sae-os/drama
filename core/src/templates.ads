@@ -2,7 +2,7 @@ with Ada.Strings.Unbounded;
 with Ada.Containers.Vectors;
 
 package Templates is
-   type Slot is (Literal, Title, Assets, Header, Navigation, Article, Breadcrumbs, Outline, Tools, Appearance, Metadata, Footer);
+   type Slot is (Literal, Title, Assets, Header, Navigation, Article, Breadcrumbs, Outline, Tools, Appearance, Metadata, Head_Metadata, Language, Footer);
    type Fragment is record
       Kind : Slot;
       Text : Ada.Strings.Unbounded.Unbounded_String;

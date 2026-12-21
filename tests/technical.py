@@ -59,6 +59,9 @@ with tempfile.TemporaryDirectory() as tmp:
     assert html.count('<figure class="listing">') == html.count("</figure>") == 3
     assert "<pre><code>z\n</code></pre>" in html
     assert 'class="language">C++' in html
+    html = render('~~~  caption="no language"\nx\n~~~\n\n~~~ sh caption="commands"\ny\n~~~\n')
+    assert "<figcaption>no language</figcaption>" in html
+    assert "</span>commands</figcaption>" in html
     for info in ('sh caption=""', 'sh caption="a" caption="b"', 'sh caption="bad',
                  'caption=oops', 'sh,test caption="x"', 'mermaid caption="x"'):
         chapter.write_text(f"# X\n~~~{info}\ntouch sentinel\n~~~\n")

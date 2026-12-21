@@ -69,6 +69,39 @@ package body Settings is
       Not_Found_Set : Boolean := False;
       Theme_Set, Title_Set, Source_Set, Output_Set : Boolean := False;
 
+      function Name (F : Field) return String is
+        (case F is
+           when Base_URL => "base-url",
+           when Description => "description",
+           when Author => "author",
+           when Author_Type => "author-type",
+           when Language => "language",
+           when Title_Template => "title-template",
+           when Theme_Color => "theme-color",
+           when Robots => "robots",
+           when Json_LD => "json-ld",
+           when Open_Graph => "open-graph",
+           when X_Card => "x-card",
+           when Image => "image",
+           when Image_Alt => "image-alt",
+           when Locale => "locale",
+           when Sitemap => "sitemap",
+           when Robots_Txt => "robots-txt",
+           when Generate => "generate",
+           when Background => "background",
+           when Foreground => "foreground",
+           when Accent => "accent",
+           when Logo => "logo",
+           when Watermark => "watermark",
+           when Watermark_Opacity => "watermark-opacity");
+      Seen_Option : array (Field) of Boolean := (others => False);
+      function Group_Name (F : Field) return String is
+        (case F is
+            when Base_URL .. Json_LD => "metadata",
+            when Open_Graph .. Locale => "social",
+            when Sitemap .. Robots_Txt => "discovery",
+            when others => "social.images");
+
       procedure Fail (Reason : String) is
       begin
          raise Data_Error with "book.toml:" & Number'Image & ": " & Reason;
@@ -133,7 +166,66 @@ package body Settings is
                Field := Value = "on";
             end Toggle;
          begin
-            if Section = "book" and Key = "title" then
+            if To_String (Section) in "metadata" | "social" | "social.images" | "discovery" then
+               for F in Field loop
+                  if Section = Group_Name (F) and then Key = Name (F) then
+                     if F = Watermark_Opacity and then Value'Length > 0
+                       and then Value (1) in '0' .. '9'
+                     then
+                        if Seen_Option (F) then
+                           Fail ("duplicate " & Key);
+                        end if;
+                        Result.Head (F) := To_Unbounded_String
+                          (Trim (Value (1 .. Ada.Strings.Fixed.Index (Value & "#", "#") - 1)));
+                        Seen_Option (F) := True;
+                     else
+                        Assign (Result.Head (F), Seen_Option (F));
+                     end if;
+                     declare
+                        V : constant String := To_String (Result.Head (F));
+                     begin
+                        if Trim (V) = "" or else (for some C of V => C < ' ') then
+                           Fail ("invalid " & Key);
+                        elsif F in Json_LD | Open_Graph | Sitemap | Robots_Txt | Generate
+                          and then V not in "on" | "off"
+                        then
+                           Fail (Key & " must be on or off");
+                        elsif F = Watermark and then V not in "original" | "accent" | "off" then
+                           Fail ("expected original, accent or off for watermark");
+                        elsif F = Watermark_Opacity and then
+                          (V'Length > 3 or else (for some C of V => C not in '0' .. '9')
+                           or else Natural'Value (V) > 100)
+                        then
+                           Fail ("watermark-opacity must be an integer from 0 to 100");
+                        elsif F = Author_Type and then V not in "Person" | "Organization" then
+                           Fail ("expected Person or Organization");
+                        elsif F = X_Card and then V not in "off" | "summary" | "summary_large_image" then
+                           Fail ("invalid x-card");
+                        elsif F = Base_URL then
+                           if not Web_Links.Valid_URL (V) or else Ada.Strings.Fixed.Index (V, "//", 9) > 0 then
+                              Fail ("expected an absolute HTTPS base-url");
+                           elsif V (V'Last) /= '/' then
+                              Append (Result.Head (F), '/');
+                           end if;
+                        elsif F in Theme_Color | Background | Foreground | Accent then
+                           if V'Length /= 7 or else V (1) /= '#' or else
+                             (for some C of V (2 .. 7) => C not in '0' .. '9' | 'a' .. 'f' | 'A' .. 'F')
+                           then
+                              Fail ("expected #RRGGBB for " & Key);
+                           end if;
+                        elsif F in Image | Logo and then not Web_Links.Valid_Path (V) then
+                           Fail ("invalid asset path");
+                        elsif F = Language and then
+                          (for some C of V => C not in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '-')
+                        then
+                           Fail ("invalid language");
+                        end if;
+                     end;
+                     return;
+                  end if;
+               end loop;
+               Fail ("unknown " & To_String (Section) & " setting: " & Key);
+            elsif Section = "book" and Key = "title" then
                Assign (Result.Title, Title_Set);
             elsif Section = "book" and Key = "src" then
                Assign (Result.Source, Source_Set);
@@ -244,6 +336,13 @@ package body Settings is
          Parse (Trim (Source_Line (File)));
       end loop;
       Close (File);
+      if not Seen_Option (Base_URL) and then
+        (Result.Head (Json_LD) = "on" or Result.Head (Open_Graph) = "on"
+         or Result.Head (Sitemap) = "on" or Result.Head (Robots_Txt) = "on"
+         or Result.Head (Generate) = "on" or To_String (Result.Head (X_Card)) in "summary" | "summary_large_image")
+      then
+         Fail ("public metadata requires base-url");
+      end if;
       if Label_Set /= Link_Set then
          Fail ("header-link-label and header-link-url must be set together");
       end if;

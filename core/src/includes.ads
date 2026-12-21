@@ -2,7 +2,8 @@ with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 
 package Includes is
    type Metadata is record
-      Status, Updated : Unbounded_String;
+      Status, Updated, Published, Description, Author, Social_Title,
+      Image, Image_Alt, Robots, Page_Type : Unbounded_String;
    end record;
 
    function Read_Metadata (Root, Chapter : String) return Metadata;

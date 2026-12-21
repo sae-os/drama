@@ -1,7 +1,13 @@
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 
 package Settings is
+   type Field is (Base_URL, Description, Author, Author_Type, Language, Title_Template,
+                   Theme_Color, Robots, Json_LD, Open_Graph, X_Card, Image,
+                   Image_Alt, Locale, Sitemap, Robots_Txt, Generate,
+                   Background, Foreground, Accent, Logo, Watermark, Watermark_Opacity);
+   type Options is array (Field) of Unbounded_String;
    type Config is record
+      Head : Options;
       Theme_Dir : Unbounded_String;
       Layout : Unbounded_String := To_Unbounded_String ("book");
       Section_Numbering : Boolean := False;

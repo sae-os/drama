@@ -50,8 +50,8 @@ See [reader navigation](navigation.md) for the optional breadcrumbs and tools sl
 
 ~~~html
 <!doctype html>
-<html><head><meta charset="utf-8">
-<title>{{title}}</title>{{assets}}</head>
+<html{{language}}><head><meta charset="utf-8">
+<title>{{title}}</title>{{head-metadata}}{{assets}}</head>
 <body>{{header}}
 <div class="layout">{{navigation}}{{article}}</div>
 {{outline}}{{footer}}</body></html>

@@ -222,7 +222,7 @@ package body Blocks is
       -- Keep executable and diagram fences exact. Ordinary labels and
       -- captions are literal spans, outside the code copied by the reader.
       procedure Open_Fence (Info : String) is
-         Split : Positive := 1;
+         Split : Positive := Info'First;
          Caption : Unbounded_String;
          procedure Fail (Message : String) with No_Return is
          begin
@@ -239,13 +239,13 @@ package body Blocks is
             Emit ("<pre><code>");
             return;
          end if;
-         if Ada.Strings.Fixed.Index (Info, "caption=") /= 1 then
+         if Ada.Strings.Fixed.Index (Info, "caption=") /= Info'First then
             while Split <= Info'Last and then Info (Split) not in ' ' | ASCII.HT loop
                Split := Split + 1;
             end loop;
          end if;
          declare
-            Language : constant String := Info (1 .. Split - 1);
+            Language : constant String := Info (Info'First .. Split - 1);
             Rest : constant String := Settings.Trim (Info (Split .. Info'Last));
          begin
             if Ada.Strings.Fixed.Index (Rest, "caption=") = 1 then

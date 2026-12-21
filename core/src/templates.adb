@@ -8,9 +8,9 @@ with Ada.Text_IO; use Ada.Text_IO;
 package body Templates is
    LF : constant Character := ASCII.LF;
    Head : constant String :=
-     "<!doctype html>" & LF & "<html><head><meta charset=""utf-8"">" & LF
+     "<!doctype html>" & LF & "<html{{language}}><head><meta charset=""utf-8"">" & LF
      & "<meta name=""viewport"" content=""width=device-width, initial-scale=1"">" & LF
-     & "<title>{{title}}</title>" & LF & "{{assets}}</head>";
+     & "<title>{{title}}</title>" & LF & "{{head-metadata}}{{assets}}</head>";
 
    function Load (Directory : String; Wiki, Show_Footer, Show_Metadata : Boolean) return Lists.Vector is
       Book_Body : constant String :=
@@ -32,7 +32,7 @@ package body Templates is
       File : File_Type;
 
       function Name (Key : Slot) return String is
-        (Ada.Characters.Handling.To_Lower (Key'Image));
+        (if Key = Head_Metadata then "head-metadata" else Ada.Characters.Handling.To_Lower (Key'Image));
 
       procedure Fail (Reason : String) with No_Return is
       begin
