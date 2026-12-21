@@ -37,3 +37,17 @@ with tempfile.TemporaryDirectory() as tmp:
     assert len({item[0] for item in sections}) == 3
     for anchor, _, _ in sections:
         assert f'id="{anchor}"' in (root / "book" / path).read_text()
+
+    config = root / "book.toml"
+    base = config.read_text() + "\n[search]\n"
+    config.write_text(base + "fuzzy = false\nsuggestions = false\nmax-results = 3 # pages\n")
+    subprocess.run([cli, "build"], cwd=root, check=True)
+    html = (root / "book/sub/index.html").read_text()
+    for attr in ['data-fuzzy="false"', 'data-suggestions="false"', 'data-max-results="3"']:
+        assert attr in html
+    for invalid in ["max-results = 0", "max-results = 101", "max-results = -2",
+                    "max-results =", "fuzzy = yes", "suggestions = true\nsuggestions = false",
+                    "other = true"]:
+        config.write_text(base + invalid + "\n")
+        result = subprocess.run([cli, "check"], cwd=root, capture_output=True)
+        assert result.returncode and b"book.toml" in result.stderr, invalid

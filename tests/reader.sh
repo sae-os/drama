@@ -199,6 +199,11 @@ addEventListener('load', () => {
       get('#results button').click();
       check(doc.querySelectorAll('#results a').length === 12);
       check(doc.activeElement === doc.querySelectorAll('#results a')[10]);
+      query('Secnod');
+      check(get('#results button').textContent === 'Did you mean second?');
+      check(get('#results mark').textContent === 'Second');
+      get('#results button').click();
+      check(search.value === 'second' && doc.activeElement === search);
       query('Second');
       check(get('#results a').href.endsWith('/sub/chapter.html'));
       query('missing-term');

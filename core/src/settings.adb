@@ -62,6 +62,7 @@ package body Settings is
       Result : Config;
       Section : Unbounded_String;
       Number : Natural := 0;
+      Fuzzy_Set, Suggestions_Set, Max_Results_Set : Boolean := False;
       Palette_Set, Accent_Set, Metadata_Set, Updated_Set : Boolean := False;
       Allow_Palette_Set, Allow_Font_Size_Set, Allow_Width_Set : Boolean := False;
       Numbering_Set, Layout_Set, Label_Set, Link_Set, Footer_Set : Boolean := False;
@@ -166,7 +167,41 @@ package body Settings is
                Field := Value = "on";
             end Toggle;
          begin
-            if To_String (Section) in "metadata" | "social" | "social.images" | "discovery" then
+            if Section = "search" then
+               declare
+                  V : constant String := Trim
+                    (Value (1 .. Ada.Strings.Fixed.Index (Value & "#", "#") - 1));
+                  procedure Flag (Target, Seen : in out Boolean) is
+                  begin
+                     if Seen then
+                        Fail ("duplicate " & Key);
+                     elsif V not in "true" | "false" then
+                        Fail (Key & " must be true or false");
+                     end if;
+                     Target := V = "true";
+                     Seen := True;
+                  end Flag;
+               begin
+                  if Key = "fuzzy" then
+                     Flag (Result.Fuzzy, Fuzzy_Set);
+                  elsif Key = "suggestions" then
+                     Flag (Result.Suggestions, Suggestions_Set);
+                  elsif Key = "max-results" then
+                     if Max_Results_Set then
+                        Fail ("duplicate " & Key);
+                     elsif V'Length not in 1 .. 3 or else V (1) = '0'
+                       or else (for some C of V => C not in '0' .. '9')
+                       or else Natural'Value (V) > 100
+                     then
+                        Fail ("max-results must be between 1 and 100");
+                     end if;
+                     Result.Max_Results := Positive'Value (V);
+                     Max_Results_Set := True;
+                  else
+                     Fail ("unknown search key " & Key);
+                  end if;
+               end;
+            elsif To_String (Section) in "metadata" | "social" | "social.images" | "discovery" then
                for F in Field loop
                   if Section = Group_Name (F) and then Key = Name (F) then
                      if F = Watermark_Opacity and then Value'Length > 0

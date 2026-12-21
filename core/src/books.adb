@@ -308,7 +308,11 @@ package body Books is
          end if;
          Text (To_String (Config.Title));
          Put_Line (Output, "</a><div id=""search"" role=""search"" hidden>"
-                   & "<input type=""search"" aria-label=""Search chapters"" placeholder=""Search chapters  /"">"
+                   & "<input type=""search"" aria-label=""Search chapters"" placeholder=""Search chapters  /"""
+                   & (if Config.Fuzzy then "" else " data-fuzzy=""false""")
+                   & (if Config.Suggestions then "" else " data-suggestions=""false""")
+                   & " data-max-results=""" & Ada.Strings.Fixed.Trim
+                     (Config.Max_Results'Image, Ada.Strings.Both) & """>"
                    & "<div id=""results""></div></div>");
          if Config.Header_URL /= "" then
             Put (Output, "<a class=""header-link"" href=""");
