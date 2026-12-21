@@ -97,12 +97,91 @@ const dramaSearch = (() => {
     };
   }
 
+  const positions = new WeakMap();
+  function words(owner, field) {
+    let fields = positions.get(owner);
+    if (!fields) positions.set(owner, fields = {});
+    return fields[field] ??= Array.from(owner[field].matchAll(/[\p{L}\p{M}\p{N}]+/gu),
+      m => ({word: m[0], start: m.index}));
+  }
+
+  function compare(a, b) {
+    return a.body - b.body || a.edits - b.edits || a.prefix - b.prefix ||
+      a.inversions - b.inversions || a.span - b.span;
+  }
+
+  function multiMatcher(query) {
+    const terms = query.split(' ');
+    const full = (1 << terms.length) - 1;
+    const cache = new Map();
+    function options(word) {
+      if (cache.has(word)) return cache.get(word);
+      const choices = [];
+      terms.forEach((term, i) => {
+        const prefix = word !== term && term.length >= 3 && word.startsWith(term);
+        const limit = term.length >= 8 ? 2 : term.length >= 5 ? 1 : 0;
+        const edits = prefix ? 0 : distance(term, word, limit);
+        if (edits <= limit) choices.push({i, bit: 1 << i, edits, prefix});
+      });
+      cache.set(word, choices);
+      return choices;
+    }
+
+    return (page, section, first) => {
+      // Each bit represents one query term. Descending masks prevent a
+      // single occurrence from satisfying two terms. At most 256 states.
+      const states = [{body: 0, edits: 0, prefix: 0, inversions: 0, picks: []}];
+      let pos = 0, high = 0;
+      function scan(owner, key, field) {
+        for (const {word, start} of words(owner, key)) {
+          pos++;
+          const choices = options(word);
+          if (!choices.length) continue;
+          for (let mask = high; mask >= 0; mask--) {
+            const prev = states[mask];
+            if (!prev || mask === full) continue;
+            for (const {i, bit, edits, prefix} of choices) {
+              if ((mask & bit) || prev.edits + edits > 2) continue;
+              const next = mask | bit;
+              if (next === full && field === 'title' && !first) continue;
+              const begin = mask ? prev.begin : pos;
+              const candidate = {
+                body: prev.body + Number(field === 'body'),
+                edits: prev.edits + edits,
+                prefix: prev.prefix + Number(prefix),
+                inversions: prev.inversions + Number(mask > bit),
+                begin, span: next === full ? pos - begin : -begin
+              };
+              if (states[next] && compare(candidate, states[next]) >= 0) continue;
+              candidate.picks = prev.picks.concat({
+                field, start, end: start + (prefix ? terms[i] : word).length, i, word, edits
+              });
+              states[next] = candidate;
+              high = Math.max(high, next);
+            }
+          }
+        }
+      }
+      scan(page, 'label', 'title');
+      if (section.label !== page.label) scan(section, 'label', 'heading');
+      scan(section, 'content', 'body');
+      const best = states[full];
+      if (!best) return null;
+      const corrected = terms.slice();
+      for (const pick of best.picks) if (pick.edits) corrected[pick.i] = pick.word;
+      return {score: best, spans: best.picks, query: corrected.join(' '), fuzzy: best.edits > 0};
+    };
+  }
+
   function rank(pages, input, fuzzy = true) {
     const query = fold(input.trim());
     if (!query) return [];
     // Stable buckets preserve summary order and then heading order.
     const buckets = Array.from({length: 11}, () => []);
-    const match = fuzzy && fuzzyMatcher(query);
+    const multi = fuzzy && query.length <= 80 &&
+      /^[\p{L}\p{M}\p{N}]+(?: [\p{L}\p{M}\p{N}]+){1,7}$/u.test(query) && multiMatcher(query);
+    const extra = [];
+    const match = !multi && fuzzy && fuzzyMatcher(query);
     function suggest(hit, candidate, body = false) {
       if (!candidate) return;
       buckets[(body ? 8 : 6) + candidate.cost].push({
@@ -127,11 +206,14 @@ const dramaSearch = (() => {
         if (titleScore < 7 && (!section.id || (same && section === opening))) continue;
         let priority = score(section.label, 1);
         if (priority === 7 && section.content.includes(query)) priority = 6;
-        if (priority === 7 && !match) continue;
+        if (priority === 7 && !match && !multi) continue;
         const url = page.url + (section.id ? '#' + encodeURIComponent(section.id) : '');
         if (priority < 7) {
           if (section === first || (same && section === opening)) titleCandidate = null;
           buckets[priority].push({page, section, url, query});
+        } else if (multi) {
+          const result = multi(page, section, section === first);
+          if (result) extra.push({page, section, url: section === first && same ? page.url : url, ...result});
         } else if (!titleCandidate || (section !== first && !(same && section === opening))) {
           const heading = match(section, 'label');
           suggest({page, section, url}, heading || match(section, 'content'), !heading);
@@ -139,7 +221,7 @@ const dramaSearch = (() => {
       }
       suggest({page, section: first, url: page.url}, titleCandidate);
     }
-    return buckets.flat();
+    return buckets.flat().concat(extra.sort((a, b) => compare(a.score, b.score)));
   }
 
   // Map normalized offsets back to the original spelling only for visible hits.
@@ -177,5 +259,50 @@ const dramaSearch = (() => {
             text.slice(last, end) + after];
   }
 
-  return {prepare, rank, excerpt};
+  // Return alternating plain and marked text, preserving the source spelling.
+  function fragments(text, spans, limit) {
+    if (!spans.length) return excerpt(text, '', limit);
+    const ranges = spans.map(({start, end}) => ({start, end}));
+    if (/[^\x00-\x7f]/.test(text)) {
+      if (!splitter) return excerpt(text, '', limit);
+      let offset = 0, i = 0;
+      for (const {segment, index} of splitter.segment(text)) {
+        const next = offset + fold(segment).length;
+        if (spans[i].start >= offset && spans[i].start < next) ranges[i].start = index;
+        if (ranges[i].end <= next) {
+          ranges[i].end = index + segment.length;
+          if (++i === ranges.length) break;
+        }
+        offset = next;
+      }
+    }
+    // Prefer the window containing the most matched terms.
+    let anchor = ranges[0], count = 0, width = 0;
+    for (const range of ranges) {
+      const visible = ranges.filter(r => r.start >= range.start && r.end <= range.start + limit);
+      if (visible.length > count) {
+        anchor = range;
+        count = visible.length;
+        width = visible[count - 1].end - anchor.start;
+      }
+    }
+    let start = Math.max(0, Math.min(text.length - limit, anchor.start - Math.floor((limit - width) / 2)));
+    let end = Math.min(text.length, start + limit);
+    if (splitter && text.length > limit) {
+      const parts = splitter.segment(text);
+      start = parts.containing(start).index;
+      if (end < text.length) end = parts.containing(end).index;
+    }
+    const parts = [start ? '...' : ''];
+    for (const range of ranges) {
+      if (range.start < start || range.end > end) continue;
+      parts[parts.length - 1] += text.slice(start, range.start);
+      parts.push(text.slice(range.start, range.end), '');
+      start = range.end;
+    }
+    parts[parts.length - 1] += text.slice(start, end) + (end < text.length ? '...' : '');
+    return parts;
+  }
+
+  return {prepare, rank, excerpt, fragments};
 })();

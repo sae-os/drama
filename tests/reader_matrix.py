@@ -78,6 +78,16 @@ def exercise(browser, base, sites):
                   const w=document.querySelector('iframe').contentWindow,d=w.document;
                   const get=s=>d.querySelector(s);
                   const q=get('#search input');
+                  if (arguments[1]) {
+                    for (const term of ['ownership policy', 'pol own', 'polcy ownershp']) {
+                      q.value=term; q.dispatchEvent(new w.Event('input'));
+                      const marks=d.querySelectorAll('#results a:first-of-type mark');
+                      if (marks.length!==2 || !!get('#results button')!==term.startsWith('polcy'))
+                        throw Error(term);
+                    }
+                    get('#results button').click();
+                    if (q.value!=='policy ownership') throw Error(q.value);
+                  }
                   q.value=arguments[0]; q.dispatchEvent(new w.Event('input'));
                   const found=!!get('#results a');
                   q.value=''; q.dispatchEvent(new w.Event('input'));
@@ -137,7 +147,7 @@ with tempfile.TemporaryDirectory() as tmp:
         work = root / (name + "-source")
         work.mkdir()
         subprocess.run([cli, "init"], cwd=work, check=True)
-        (work / "src/introduction.md").write_text("# Needle\n\n~~~sh\n" + "a"*200 + "\n~~~\n")
+        (work / "src/introduction.md").write_text("# Needle\n\n## Policy and ownership files\n\n~~~sh\n" + "a"*200 + "\n~~~\n")
         with (work / "src/introduction.md").open("a") as chapter:
             for kind in ("NOTE", "WARNING", "TIP", "CAUTION", "DANGER", "IMPORTANT", "EXPERIMENTAL"):
                 chapter.write(f"\n> [!{kind}]\n> Body\n")

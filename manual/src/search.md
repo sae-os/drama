@@ -31,15 +31,29 @@ Repeated matches in one destination share a result.
 
 Try `workspcae` for `workspace` or `make defconfg` for `make defconfig`.
 Close matches appear below literal results. Titles and headings come
-before body text, with closer spellings first in each group. When there
-are only close matches, select **Did you mean** to search for the suggested
+before body text, with closer spellings first in each group. When the top result
+corrects a typo, select **Did you mean** to search for the suggested
 spelling. Enter in the search field still opens the first result.
 
 Words of five to seven characters allow one edit. Longer words allow two.
 Adding, removing or replacing a character counts as one edit, as does
-swapping adjacent characters. A phrase allows two edits total and keeps
-word order. Shorter words must match exactly. Queries containing punctuation
+swapping adjacent characters. A query allows two edits total.
+Words under five characters receive no spelling corrections. Queries containing punctuation
 or longer than 80 UTF-16 units use literal matching only.
+
+## Search with several words
+
+For a heading called **Policy and ownership files**, try `policy ownership`,
+`ownership policy`, `pol own` or `polcy ownershp`. The reader highlights
+the matched words separately. Skipping or reordering words does not
+trigger a spelling suggestion.
+
+Use two to eight words separated by single spaces. Each word needs a
+distinct match within one section. The chapter title can supply part of
+the match. Prefixes must have at least three characters. Literal results
+still come first. Among additional results, the reader favors matches in
+titles and headings, fewer edits, whole words, query order and shorter gaps.
+Longer lists of words use the original consecutive phrase search.
 
 ## Configure search
 

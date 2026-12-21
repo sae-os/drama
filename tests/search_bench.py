@@ -71,7 +71,7 @@ def browser():
 addEventListener('DOMContentLoaded', () => {
   const input = document.querySelector('#search input');
   const stats = {setup: performance.now()};
-  for (const q of ['workspace', 'workspcae', 'TOKEN', 'unmatched-query']) {
+  for (const q of ['workspace', 'workspcae', 'read guide', 'guide read', 'rea gui', 'workspce guide', 'TOKEN', 'unmatched-query']) {
     const times = [];
     for (let i=0; i<23; i++) {
       const start = performance.now();
