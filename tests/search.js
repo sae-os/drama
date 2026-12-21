@@ -38,5 +38,26 @@ assert.equal(find('make defconfg')[0].query, 'make defconfig');
 assert.equal(find('kernal')[0].query, 'kernel');
 assert.equal(find('trubleshoting')[0].url, 'ref.html#help');
 assert.equal(engine.rank(docs, 'kernal', false).length, 0);
-for (const q of ['--kernal', 'gse', 'goose()', 'geting kernel', 'zzzzzz'])
+for (const q of ['--kernal', 'gse', 'goose()', 'geting missing', 'zzzzzz'])
   assert.equal(find(q).length, 0);
+
+const heading = 'Policy and ownership files';
+const index = engine.prepare([
+  ['Body', 'body.html', 'ownership for a policy'],
+  ['GOOSE', 'goose.html', heading, [1, ['policy', 0, heading.length]]],
+  ['Split', 'split.html', 'PolicyOwnership', [1, ['a', 0, 6], ['b', 6, 15]]],
+]);
+for (const q of ['policy ownership', 'ownership policy', 'pol own', 'polcy ownershp']) {
+  const hits = engine.rank(index, q);
+  assert.deepEqual(Array.from(hits, h => h.url), ['goose.html#policy', 'body.html']);
+  assert.equal(hits[0].fuzzy, q === 'polcy ownershp');
+  assert.equal(hits[0].spans.length, 2);
+}
+assert.equal(engine.rank(index, 'policy ownership', false).length, 0);
+assert.equal(engine.rank(index, 'policy policy').length, 0);
+assert.equal(engine.rank(index, 'po own').length, 0);
+assert.equal(engine.rank(index, 'goose ownership')[0].url, 'goose.html#policy');
+assert.equal(find('geting kernel')[0].url, 'guide.html');
+const ties = engine.prepare([['A', 'a', 'policy and ownership'], ['B', 'b', 'policy and ownership'],
+  ['C', 'c', 'policy ownership']]);
+assert.deepEqual(Array.from(engine.rank(ties, 'policy ownership'), h => h.url), ['c', 'a', 'b']);
